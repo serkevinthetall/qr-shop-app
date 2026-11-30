@@ -24,6 +24,7 @@ export default function CartScreen() {
   const tabBarScrollProps = useLiquidTabBarScrollProps();
   const {
     productItems,
+    cartShopName,
     totalAmount,
     totalItems,
     deliveryFeeAmount,
@@ -101,6 +102,26 @@ export default function CartScreen() {
           <View style={styles.handle}>
             <View style={[styles.handleBar, { backgroundColor: colors.border }]} />
           </View>
+
+          {cartShopName ? (
+            <View style={styles.summaryRow}>
+              <Text
+                style={[
+                  styles.summaryLabel,
+                  { color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13) },
+                ]}>
+                {t('cart.oneShopOnly')}
+              </Text>
+              <Text
+                style={[
+                  styles.summaryValue,
+                  { color: colors.text, fontSize: fs(rs(13)), lineHeight: lh(13), fontWeight: '600' },
+                ]}
+                numberOfLines={1}>
+                {cartShopName}
+              </Text>
+            </View>
+          ) : null}
 
           <View style={styles.summaryRow}>
             <Text style={[styles.summaryLabel, { color: colors.textMuted, fontSize: fs(rs(14)), lineHeight: lh(14) }]}>

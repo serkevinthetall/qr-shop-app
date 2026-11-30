@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -9,15 +9,18 @@ import {
   Text,
   View,
 } from 'react-native';
-import { HelperText, IconButton, Searchbar } from 'react-native-paper';
+import { ActivityIndicator, HelperText, IconButton, Searchbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Township } from '@/constants/townships';
-import { searchTownships } from '@/constants/townships';
 import { inputCaretProps, searchbarInputStyleFor } from '@/constants/text-input';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useResponsive } from '@/hooks/use-responsive';
+import {
+  fetchPublishedTownships,
+  type PublishedTownship,
+} from '@/services/address-api';
 
 type TownshipPickerProps = {
   label?: string;
@@ -26,7 +29,23 @@ type TownshipPickerProps = {
   onChangeText: (value: string) => void;
   onSelect: (township: Township) => void;
   error?: string;
+  /** Auth token when available — public townships still load without it. */
+  token?: string | null;
 };
+
+function toTownship(row: PublishedTownship, language: string): Township {
+  const name =
+    language === 'my'
+      ? String(row.nameMm || row.nameEn || row.name || '')
+      : String(row.nameEn || row.nameMm || row.name || '');
+  return {
+    id: row.id,
+    name,
+    state: row.state,
+    zip: row.postalCode || '',
+    country: 'Myanmar',
+  };
+}
 
 export function TownshipPicker({
   label,
@@ -35,6 +54,7 @@ export function TownshipPicker({
   onChangeText,
   onSelect,
   error,
+  token,
 }: TownshipPickerProps) {
   const colors = useAppColors();
   const { isDark } = useThemeMode();
@@ -43,8 +63,50 @@ export function TownshipPicker({
   const resolvedLabel = label ?? t('township.label');
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [rows, setRows] = useState<PublishedTownship[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
-  const results = useMemo(() => searchTownships(searchQuery), [searchQuery]);
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    void fetchPublishedTownships(token)
+      .then((list) => {
+        if (cancelled) return;
+        setRows(list);
+        setLoadError('');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRows([]);
+        setLoadError(t('township.notFound'));
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [t, token]);
+
+  const options = useMemo(
+    () => rows.map((row) => toTownship(row, language)),
+    [language, rows],
+  );
+
+  const results = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return options.slice(0, 80);
+    return options
+      .filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) ||
+          item.state.toLowerCase().includes(q) ||
+          item.zip.toLowerCase().includes(q),
+      )
+      .slice(0, 80);
+  }, [options, searchQuery]);
+
   const displayValue = selectedTownship ? selectedTownship.name : value;
 
   const openPicker = () => {
@@ -54,6 +116,7 @@ export function TownshipPicker({
 
   const handleSelect = (township: Township) => {
     onSelect(township);
+    onChangeText(township.name);
     setIsOpen(false);
     setSearchQuery('');
   };
@@ -104,7 +167,9 @@ export function TownshipPicker({
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
               <IconButton icon="arrow-left" onPress={() => setIsOpen(false)} accessibilityLabel={t('common.back')} />
-              <Text style={[styles.modalTitle, { color: colors.text, fontSize: fs(rs(18)), lineHeight: lh(18) }]}>{t('township.select')}</Text>
+              <Text style={[styles.modalTitle, { color: colors.text, fontSize: fs(rs(18)), lineHeight: lh(18) }]}>
+                {t('township.select')}
+              </Text>
               <IconButton icon="close" onPress={() => setIsOpen(false)} />
             </View>
 
@@ -118,25 +183,34 @@ export function TownshipPicker({
               {...inputCaretProps(isDark)}
             />
 
-            <FlatList
-              data={results}
-              keyExtractor={(item, index) => `${item.name}-${item.zip}-${index}`}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.listContent}
-              ListEmptyComponent={
-                <Text style={[styles.emptyText, { color: colors.textMuted, lineHeight: lh(14) }]}>{t('township.notFound')}</Text>
-              }
-              renderItem={({ item }) => (
-                <Pressable
-                  onPress={() => handleSelect(item)}
-                  style={[styles.option, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
-                  <Text style={[styles.optionName, { color: colors.text, fontSize: fs(rs(15)), lineHeight: lh(15) }]}>{item.name}</Text>
-                  <Text style={[styles.optionMeta, { color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13) }]}>
-                    {item.state} · {item.zip}
+            {isLoading ? (
+              <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+            ) : (
+              <FlatList
+                data={results}
+                keyExtractor={(item, index) => `${item.id || item.name}-${item.zip}-${index}`}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.listContent}
+                ListEmptyComponent={
+                  <Text style={[styles.emptyText, { color: colors.textMuted, lineHeight: lh(14) }]}>
+                    {loadError || t('township.notFound')}
                   </Text>
-                </Pressable>
-              )}
-            />
+                }
+                renderItem={({ item }) => (
+                  <Pressable
+                    onPress={() => handleSelect(item)}
+                    style={[styles.option, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
+                    <Text style={[styles.optionName, { color: colors.text, fontSize: fs(rs(15)), lineHeight: lh(15) }]}>
+                      {item.name}
+                    </Text>
+                    <Text style={[styles.optionMeta, { color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13) }]}>
+                      {item.state}
+                      {item.zip ? ` · ${item.zip}` : ''}
+                    </Text>
+                  </Pressable>
+                )}
+              />
+            )}
           </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>

@@ -31,21 +31,24 @@ export function resolveStateId(stateLabel: string, states: AddressState[]) {
 
 export function buildAddressPayload(input: {
   name: string;
-  phone: string;
+  phone?: string;
   street: string;
   street2?: string;
   city: string;
   zip: string;
+  /** Prefer Platform published township UUID when the picker provides it. */
+  townshipId?: string;
   stateLabel: string;
   meta?: AddressMeta | null;
 }) {
   const meta = input.meta ?? DEFAULT_ADDRESS_META;
-  const townshipId = resolveStateId(input.city, meta.states);
+  const fromMeta = resolveStateId(input.city, meta.states);
+  const townshipId = String(input.townshipId || fromMeta || input.zip || '').trim();
 
   return {
     name: input.name.trim(),
-    ...(input.phone.trim() ? { phone: input.phone.trim() } : {}),
+    ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}),
     street: input.street.trim(),
-    townshipId: townshipId ?? input.zip.trim(),
+    townshipId,
   };
 }

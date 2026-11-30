@@ -1,6 +1,8 @@
 import townshipsData from '@/constants/townships.data.json';
 
 export type Township = {
+  /** Platform published township id (required for address save). */
+  id?: string;
   name: string;
   state: string;
   zip: string;

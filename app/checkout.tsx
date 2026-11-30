@@ -68,9 +68,8 @@ export default function CheckoutScreen() {
   const [fulfillmentClosed, setFulfillmentClosed] = useState(false);
   const [quotedFeeKs, setQuotedFeeKs] = useState(0);
 
-  const checkoutShopIds = useMemo(() => {
-    const ids: string[] = [];
-    const seen = new Set<string>();
+  /** One shop per checkout — cart already enforces this; keep first shop only. */
+  const checkoutShopId = useMemo(() => {
     for (const item of productItems) {
       let id = String(item.product.shopId || '').trim();
       if (!id) {
@@ -78,23 +77,31 @@ export default function CheckoutScreen() {
         const idx = raw.indexOf('__');
         if (idx > 0) id = raw.slice(0, idx);
       }
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      ids.push(id);
+      if (id) return id;
     }
-    return ids;
+    return '';
   }, [productItems]);
-  const checkoutShopId = checkoutShopIds[0] || '';
-  const extraCheckoutShopIds = useMemo(() => checkoutShopIds.slice(1), [checkoutShopIds]);
+  const checkoutItems = useMemo(() => {
+    if (!checkoutShopId) return productItems;
+    return productItems.filter((item) => {
+      let id = String(item.product.shopId || '').trim();
+      if (!id) {
+        const raw = String(item.product.id || '');
+        const idx = raw.indexOf('__');
+        if (idx > 0) id = raw.slice(0, idx);
+      }
+      return id === checkoutShopId;
+    });
+  }, [checkoutShopId, productItems]);
 
   const displayTotal = useMemo(() => {
-    const productsTotal = productItems.reduce(
+    const productsTotal = checkoutItems.reduce(
       (sum, item) => sum + unitPriceForQty(item.product, item.quantity) * item.quantity,
       0,
     );
     const fee = fulfillmentMethod === 'pickup' || fulfillmentClosed ? 0 : quotedFeeKs;
     return productsTotal + fee;
-  }, [fulfillmentClosed, fulfillmentMethod, productItems, quotedFeeKs]);
+  }, [checkoutItems, fulfillmentClosed, fulfillmentMethod, quotedFeeKs]);
 
   const deliveryFeeAmount =
     fulfillmentMethod === 'pickup' || fulfillmentClosed ? 0 : Math.max(0, quotedFeeKs);
@@ -137,18 +144,15 @@ export default function CheckoutScreen() {
   }, [syncDeliveryFee]);
 
   useEffect(() => {
-    if (!checkoutShopIds.length) {
+    if (!checkoutShopId) {
       setPaymentMethods([]);
       return;
     }
     let cancelled = false;
-    void Promise.all(checkoutShopIds.map((id) => fetchShopPayments(id)))
-      .then((lists) => {
+    void fetchShopPayments(checkoutShopId)
+      .then((list) => {
         if (cancelled) return;
-        const [first, ...rest] = lists;
-        const methods = (first || []).filter(
-          (m) => m.enabled && rest.every((list) => list.some((x) => x.id === m.id && x.enabled)),
-        );
+        const methods = (list || []).filter((m) => m.enabled);
         const fallback =
           methods.length > 0
             ? methods
@@ -184,7 +188,7 @@ export default function CheckoutScreen() {
     return () => {
       cancelled = true;
     };
-  }, [checkoutShopIds]);
+  }, [checkoutShopId]);
 
   useEffect(() => {
     if (!isWalletPayment(paymentMethod)) {
@@ -251,7 +255,7 @@ export default function CheckoutScreen() {
       return;
     }
 
-    if (!productItems.length) {
+    if (!checkoutItems.length) {
       setError(t('checkout.errorEmptyCart'));
       return;
     }
@@ -308,7 +312,7 @@ export default function CheckoutScreen() {
         buyerPhone: user?.phone || user?.login || undefined,
         pickupPointId:
           selection.fulfillmentMethod === 'pickup' ? String(selection.pickupPointId) : '',
-        items: productItems.map((item) => ({
+        items: checkoutItems.map((item) => ({
           product_id: String(item.product.id),
           quantity: item.quantity,
           shop_id: item.product.shopId,
@@ -354,7 +358,6 @@ export default function CheckoutScreen() {
             ref={fulfillmentRef}
             token={token}
             shopId={checkoutShopId}
-            extraShopIds={extraCheckoutShopIds}
             onError={handleAddressError}
             onFulfillmentChange={handleFulfillmentChange}
             onAddressSelectionChange={handleAddressSelectionChange}
@@ -365,7 +368,7 @@ export default function CheckoutScreen() {
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text, fontSize: fs(16), lineHeight: lh(16) }]}>{t('checkout.orderSummary')}</Text>
 
-          {productItems.map((item) => {
+          {checkoutItems.map((item) => {
             const unit = unitPriceForQty(item.product, item.quantity);
             const lineTotal = unit * item.quantity;
 

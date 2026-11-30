@@ -23,7 +23,7 @@ function lineToProduct(line: OrderLine): Product {
 export function useReorder() {
   const router = useRouter();
   const { token } = useAuth();
-  const { addToCart } = useCart();
+  const { addToCart, clearCart } = useCart();
   const { t } = useLanguage();
   const [reorderingId, setReorderingId] = useState<string | null>(null);
 
@@ -38,7 +38,8 @@ export function useReorder() {
 
       try {
         const lines = preloadedLines ?? (await fetchOrderById(token, id)).lines;
-
+        /** One shop per checkout — start fresh for this order. */
+        clearCart();
         lines
           .filter((line) => Array.isArray(line.product_id) && line.product_uom_qty > 0)
           .forEach((line) => addToCart(lineToProduct(line), line.product_uom_qty));
@@ -53,7 +54,7 @@ export function useReorder() {
         setReorderingId(null);
       }
     },
-    [token, reorderingId, addToCart, router, t],
+    [token, reorderingId, addToCart, clearCart, router, t],
   );
 
   return { reorder, reorderingId };

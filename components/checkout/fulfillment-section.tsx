@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, HelperText } from 'react-native-paper';
 
 import {
@@ -12,14 +12,13 @@ import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useResponsive } from '@/hooks/use-responsive';
 import { fetchAddresses } from '@/services/address-api';
 import { getUserFacingError } from '@/services/auth-error';
-import { fetchPickupPoints } from '@/services/pickup-point-api';
 import {
   fetchShopContact,
   fetchShopDeliveryQuote,
   fetchShopDeliverySettings,
 } from '@/services/shop-delivery-api';
 import { getDeliveryAddresses, getMainAddress } from '@/types/address';
-import type { FulfillmentMethod, PickupPoint } from '@/types/pickup-point';
+import type { FulfillmentMethod } from '@/types/pickup-point';
 import { formatPrice } from '@/types/product';
 import {
   isLiquidUiEnabled,
@@ -145,16 +144,16 @@ export const FulfillmentCheckoutSection = forwardRef<
   const addressRef = useRef<AddressCheckoutHandle>(null);
   const [method, setMethod] = useState<FulfillmentMethod | null>('delivery');
   const buyerChoiceRef = useRef<FulfillmentMethod | null>(null);
-  const [pickupPoints, setPickupPoints] = useState<PickupPoint[]>([]);
-  const [selectedPickupId, setSelectedPickupId] = useState<number | null>(null);
-  const selectedPickupIdRef = useRef<number | null>(null);
-  /** Silent contact address for pickup orders. */
+  /** Silent contact address for pickup orders (buyer phone / profile). */
   const selectedContactIdRef = useRef<string | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [townshipId, setTownshipId] = useState<string | null>(null);
   const [isLoadingPickup, setIsLoadingPickup] = useState(true);
   const [isLoadingOptions, setIsLoadingOptions] = useState(true);
   const [pickupError, setPickupError] = useState('');
+  const [pickupShopName, setPickupShopName] = useState('');
+  const [pickupShopLocation, setPickupShopLocation] = useState('');
+  const [pickupShopTownship, setPickupShopTownship] = useState('');
   const [canPickup, setCanPickup] = useState(true);
   const [canDelivery, setCanDelivery] = useState(false);
   const [canExpress, setCanExpress] = useState(false);
@@ -169,11 +168,6 @@ export const FulfillmentCheckoutSection = forwardRef<
   onErrorRef.current = onError;
   const onAvailabilityChangeRef = useRef(onAvailabilityChange);
   onAvailabilityChangeRef.current = onAvailabilityChange;
-
-  const selectPickupId = useCallback((id: number | null) => {
-    selectedPickupIdRef.current = id;
-    setSelectedPickupId(id);
-  }, []);
 
   const emitAvailability = useCallback(
     (next: {
@@ -213,22 +207,27 @@ export const FulfillmentCheckoutSection = forwardRef<
     [onFulfillmentChange],
   );
 
-  const loadPickupPoints = useCallback(async () => {
+  const loadPickupLocation = useCallback(async () => {
+    if (!shopId) {
+      setPickupShopName('');
+      setPickupShopLocation('');
+      setPickupShopTownship('');
+      setIsLoadingPickup(false);
+      return;
+    }
     setIsLoadingPickup(true);
     try {
-      const points = await fetchPickupPoints(token);
-      setPickupPoints(points);
+      const shop = await fetchShopContact(shopId);
+      setPickupShopName(shop.name);
+      setPickupShopLocation(shop.location);
+      setPickupShopTownship(shop.township);
       setPickupError('');
-
-      if (selectedPickupIdRef.current && points.some((p) => p.id === selectedPickupIdRef.current)) {
-        selectPickupId(selectedPickupIdRef.current);
-      } else {
-        selectPickupId(points[0]?.id ?? null);
-      }
+      if (shop.phone) setShopPhone(shop.phone);
     } catch (err) {
       const message = getUserFacingError(err, t('errors.loadPickupPoints'));
-      setPickupPoints([]);
-      selectPickupId(null);
+      setPickupShopName('');
+      setPickupShopLocation('');
+      setPickupShopTownship('');
       if (message) {
         setPickupError(message);
         onErrorRef.current(message);
@@ -236,7 +235,7 @@ export const FulfillmentCheckoutSection = forwardRef<
     } finally {
       setIsLoadingPickup(false);
     }
-  }, [selectPickupId, t, token]);
+  }, [shopId, t]);
 
   const resolveMainContactId = useCallback(async () => {
     const list = getDeliveryAddresses(await fetchAddresses(token));
@@ -284,9 +283,9 @@ export const FulfillmentCheckoutSection = forwardRef<
   );
 
   useEffect(() => {
-    void loadPickupPoints();
+    void loadPickupLocation();
     void loadContactAddresses();
-  }, [loadContactAddresses, loadPickupPoints]);
+  }, [loadContactAddresses, loadPickupLocation]);
 
   /** Seed township from the buyer's default address so Delivery/Express can unlock. */
   useEffect(() => {
@@ -464,15 +463,6 @@ export const FulfillmentCheckoutSection = forwardRef<
         }
 
         if (method === 'pickup') {
-          const pickupPointId = selectedPickupIdRef.current
-            ? String(selectedPickupIdRef.current)
-            : pickupPoints.length
-              ? ''
-              : 'shop';
-          if (!pickupPointId) {
-            throw new Error(t('checkout.errorSelectPickup'));
-          }
-
           let addressId = selectedContactIdRef.current;
           if (!addressId) {
             try {
@@ -484,7 +474,8 @@ export const FulfillmentCheckoutSection = forwardRef<
           if (!addressId) {
             throw new Error(t('checkout.errorSelectContact'));
           }
-          return { fulfillmentMethod: 'pickup', pickupPointId, addressId };
+          /** Platform pickup is always at the merchant shop (no separate points list). */
+          return { fulfillmentMethod: 'pickup', pickupPointId: 'shop', addressId };
         }
 
         const addressId = await addressRef.current?.resolveAddressId();
@@ -497,19 +488,12 @@ export const FulfillmentCheckoutSection = forwardRef<
         return { fulfillmentMethod: 'delivery', addressId };
       },
     }),
-    [
-      canDelivery,
-      canExpress,
-      canPickup,
-      method,
-      pickupPoints.length,
-      resolveMainContactId,
-      t,
-    ],
+    [canDelivery, canExpress, canPickup, method, resolveMainContactId, t],
   );
 
-  const selectedPickup =
-    pickupPoints.find((point) => Number(point.id) === Number(selectedPickupId)) ?? null;
+  const pickupAddressLine = [pickupShopLocation, pickupShopTownship]
+    .filter(Boolean)
+    .join(', ');
 
   const segmentFontSize = fs(rs(14)) ?? rs(14);
   const chipCount = Number(canPickup) + Number(canDelivery) + Number(canExpress);
@@ -671,7 +655,7 @@ export const FulfillmentCheckoutSection = forwardRef<
                 styles.hintLabel,
                 { color: colors.textMuted, fontSize: fs(rs(12)), lineHeight: lh(12) },
               ]}>
-              {t('fulfillment.choosePickup')}
+              {t('fulfillment.pickupAtShop')}
             </Text>
 
             {isLoadingPickup ? (
@@ -685,114 +669,76 @@ export const FulfillmentCheckoutSection = forwardRef<
               <>
                 {pickupError ? <HelperText type="info">{pickupError}</HelperText> : null}
 
-                {!pickupPoints.length ? (
-                  <View style={[styles.emptyBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <View
+                  style={[
+                    styles.selectedCard,
+                    {
+                      backgroundColor: colors.primaryMuted,
+                      borderColor: colors.primary,
+                    },
+                  ]}>
+                  <Text style={[styles.selectedBadge, { color: colors.primary, lineHeight: lh(12) }]}>
+                    {t('fulfillment.pickupMerchantLocation')}
+                  </Text>
+                  <Text
+                    style={{
+                      color: colors.text,
+                      fontSize: fs(rs(16)),
+                      lineHeight: lh(16),
+                      fontWeight: '600',
+                    }}>
+                    {pickupShopName || t('fulfillment.selfPickup')}
+                  </Text>
+                  {pickupAddressLine ? (
                     <Text
-                      style={[
-                        styles.emptyTitle,
-                        { color: colors.text, fontSize: fs(rs(15)), lineHeight: lh(15) },
-                      ]}>
-                      {t('fulfillment.selfPickup')}
+                      style={{
+                        color: colors.textMuted,
+                        fontSize: fs(rs(13)),
+                        lineHeight: lh(13),
+                        marginTop: 4,
+                      }}>
+                      {pickupAddressLine}
                     </Text>
+                  ) : (
                     <Text
-                      style={{ color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13) }}>
-                      {t('fulfillment.choosePickup')}
+                      style={{
+                        color: colors.textMuted,
+                        fontSize: fs(rs(13)),
+                        lineHeight: lh(13),
+                        marginTop: 4,
+                      }}>
+                      {t('fulfillment.noPickupHint')}
                     </Text>
-                  </View>
-                ) : (
-                  <>
-                    {selectedPickup ? (
-                      <View
-                        style={[
-                          styles.selectedCard,
-                          {
-                            backgroundColor: colors.primaryMuted,
-                            borderColor: colors.primary,
-                          },
-                        ]}>
-                        <Text style={[styles.selectedBadge, { color: colors.primary, lineHeight: lh(12) }]}>
-                          {t('fulfillment.selected')}
-                        </Text>
-                        <Text
-                          style={{
-                            color: colors.text,
-                            fontSize: fs(rs(16)),
-                            lineHeight: lh(16),
-                            fontWeight: '600',
-                          }}>
-                          {selectedPickup.name}
-                        </Text>
-                        {selectedPickup.address ? (
-                          <Text
-                            style={{
-                              color: colors.textMuted,
-                              fontSize: fs(rs(13)),
-                              lineHeight: lh(13),
-                              marginTop: 4,
-                            }}>
-                            {selectedPickup.address}
-                          </Text>
-                        ) : null}
-                      </View>
-                    ) : null}
+                  )}
+                  {shopPhone ? (
+                    <Pressable
+                      onPress={() => {
+                        void Linking.openURL(`tel:${shopPhone.replace(/[^\d+]/g, '')}`);
+                      }}
+                      accessibilityRole="link"
+                      style={{ marginTop: 8 }}>
+                      <Text
+                        style={{
+                          color: colors.primary,
+                          fontSize: fs(rs(13)),
+                          lineHeight: lh(13),
+                          fontWeight: '600',
+                        }}>
+                        {t('fulfillment.closedCheckoutCall', { phone: shopPhone })}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
 
-                    {pickupPoints.map((point) => {
-                      const isSelected = Number(selectedPickupId) === Number(point.id);
-
-                      return (
-                        <TouchableOpacity
-                          key={point.id}
-                          activeOpacity={0.75}
-                          onPress={() => selectPickupId(point.id)}
-                          style={[
-                            styles.pointCard,
-                            {
-                              backgroundColor: isSelected ? colors.primaryMuted : colors.inputBg,
-                              borderColor: isSelected ? colors.primary : colors.border,
-                            },
-                          ]}>
-                          <View
-                            style={[
-                              styles.radioOuter,
-                              { borderColor: isSelected ? colors.primary : colors.border },
-                            ]}>
-                            {isSelected ? (
-                              <View style={[styles.radioInner, { backgroundColor: colors.primary }]} />
-                            ) : null}
-                          </View>
-                          <View style={styles.pointContent}>
-                            <Text
-                              style={{
-                                color: colors.text,
-                                fontSize: fs(rs(15)),
-                                lineHeight: lh(15),
-                                fontWeight: '600',
-                              }}>
-                              {point.name}
-                            </Text>
-                            {point.address ? (
-                              <Text
-                                style={{
-                                  color: colors.textMuted,
-                                  fontSize: fs(rs(13)),
-                                  lineHeight: lh(13),
-                                  marginTop: 4,
-                                }}>
-                                {point.address}
-                              </Text>
-                            ) : null}
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
-
-                    {!selectedPickupId ? (
-                      <HelperText type="error" visible>
-                        {t('fulfillment.markPickup')}
-                      </HelperText>
-                    ) : null}
-                  </>
-                )}
+                <Text
+                  style={{
+                    color: colors.textMuted,
+                    fontSize: fs(rs(12)),
+                    lineHeight: lh(12),
+                    marginTop: 10,
+                  }}>
+                  {t('fulfillment.pickupPayCash')}
+                </Text>
               </>
             )}
           </View>

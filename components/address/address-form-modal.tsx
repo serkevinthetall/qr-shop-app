@@ -10,11 +10,18 @@ import {
   type AddressFormValues,
 } from '@/components/address/address-form-fields';
 import { LiquidSurface } from '@/components/liquid-surface';
+import { useAuth } from '@/contexts/auth-context';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppColors } from '@/contexts/theme-context';
 import { useKeyboardBottomPadding } from '@/hooks/use-keyboard-bottom-padding';
 import { useResponsive } from '@/hooks/use-responsive';
-import { createAddress, fetchAddressMeta, updateAddress, AddressApiError } from '@/services/address-api';
+import {
+  AddressApiError,
+  createAddress,
+  fetchAddressMeta,
+  fetchPublishedTownships,
+  updateAddress,
+} from '@/services/address-api';
 import { getUserFacingError, isUnauthorizedError } from '@/services/auth-error';
 import type { Address, AddressMeta } from '@/types/address';
 import { buildAddressPayload, DEFAULT_ADDRESS_META } from '@/utils/address';
@@ -39,7 +46,8 @@ export function AddressFormModal({
 }: AddressFormModalProps) {
   const colors = useAppColors();
   const { rs } = useResponsive();
-  const { t, fs, lh } = useLanguage();
+  const { user } = useAuth();
+  const { t, fs, lh, language } = useLanguage();
   const liquid = isLiquidUiEnabled();
 
   const [form, setForm] = useState<AddressFormValues>(emptyAddressForm);
@@ -54,15 +62,41 @@ export function AddressFormModal({
       return;
     }
 
-    if (mode === 'edit' && address) {
-      setForm(addressFormFromAddress(address));
-    } else {
-      setForm(emptyAddressForm);
+    let cancelled = false;
+
+    async function hydrate() {
+      setTownshipError('');
+      setPhoneError('');
+      setFormError('');
+
+      if (mode === 'edit' && address) {
+        try {
+          const published = await fetchPublishedTownships(token);
+          if (cancelled) return;
+          setForm(
+            addressFormFromAddress(
+              address,
+              published,
+              language === 'my' ? 'my' : 'en',
+            ),
+          );
+        } catch {
+          if (cancelled) return;
+          setForm(addressFormFromAddress(address));
+        }
+      } else {
+        setForm({
+          ...emptyAddressForm,
+          phone: user?.phone ? String(user.phone) : '',
+        });
+      }
     }
-    setTownshipError('');
-    setPhoneError('');
-    setFormError('');
-  }, [address, mode, visible]);
+
+    void hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [address, language, mode, token, user?.phone, visible]);
 
   const handleDismiss = () => {
     setForm(emptyAddressForm);
@@ -81,7 +115,7 @@ export function AddressFormModal({
   };
 
   const handleSave = async () => {
-    if (!form.name.trim() || !form.phone.trim() || !form.street.trim()) {
+    if (!form.name.trim() || !form.street.trim()) {
       setFormError(t('addressForm.requiredError'));
       return;
     }
@@ -113,15 +147,25 @@ export function AddressFormModal({
         street2: form.street2,
         city: form.selectedTownship.name,
         zip: form.selectedTownship.zip,
+        townshipId: form.selectedTownship.id,
         stateLabel: form.selectedTownship.state,
         meta,
       });
+
+      if (!payload.townshipId) {
+        setTownshipError(t('addressForm.townshipError'));
+        setFormError(t('addressForm.townshipError'));
+        return;
+      }
 
       if (mode === 'edit' && address) {
         await updateAddress(token, address.id, payload);
         onSaved(address.id);
       } else {
-        const addressId = await createAddress(token, payload);
+        const addressId = await createAddress(token, {
+          ...payload,
+          isDefault: false,
+        });
         onSaved(addressId);
       }
 
@@ -186,11 +230,13 @@ export function AddressFormModal({
             </Text>
 
             <AddressFormFields
+              token={token}
               values={form}
               onChange={handleFormChange}
               townshipError={townshipError}
               phoneError={phoneError}
               formError={formError}
+              requirePhone={false}
             />
           </ScrollView>
 

@@ -29,6 +29,9 @@ export type ShopContact = {
   id: string;
   name: string;
   phone: string;
+  /** Merchant street / area text for Self Pickup. */
+  location: string;
+  township: string;
 };
 
 /** Public — shop pickup / delivery / express toggles (no township). */
@@ -99,7 +102,7 @@ export async function fetchShopDeliveryQuote(
   };
 }
 
-/** Public — shop phone for closed-checkout contact. */
+/** Public — shop phone + pickup location for Self Pickup. */
 export async function fetchShopContact(shopId: string): Promise<ShopContact> {
   const { response, data } = await apiRequest<unknown>(
     `/api/shops/${encodeURIComponent(shopId)}`,
@@ -109,6 +112,8 @@ export async function fetchShopContact(shopId: string): Promise<ShopContact> {
     name?: string;
     phone?: string | null;
     phone2?: string | null;
+    location?: string | null;
+    township?: string | null;
   }>(data);
   if (!response.ok || !row) {
     throw new Error(platformErrorMessage(data, 'Could not load shop contact.'));
@@ -118,5 +123,7 @@ export async function fetchShopContact(shopId: string): Promise<ShopContact> {
     id: String(row.id || shopId),
     name: String(row.name || ''),
     phone,
+    location: String(row.location || '').trim(),
+    township: String(row.township || '').trim(),
   };
 }

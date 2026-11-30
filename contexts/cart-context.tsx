@@ -16,16 +16,26 @@ export type CartItem = {
   quantity: number;
 };
 
+export type AddToCartResult = {
+  ok: true;
+  /** True when cart was cleared of another shop so this SKU could be added. */
+  switchedShop: boolean;
+  previousShopName?: string;
+};
+
 type CartContextValue = {
   items: CartItem[];
   /** Product lines only (Delivery is shown in the cart summary, not the list). */
   productItems: CartItem[];
+  /** Active cart shop (one shop at a time). */
+  cartShopId: string;
+  cartShopName: string;
   totalItems: number;
   totalAmount: number;
   deliveryFeeAmount: number;
   /** True while a delivery-fee quote request is in flight. */
   isDeliveryFeeLoading: boolean;
-  addToCart: (product: Product, quantity?: number) => void;
+  addToCart: (product: Product, quantity?: number) => AddToCartResult;
   removeFromCart: (productId: string | number) => void;
   updateQuantity: (productId: string | number, quantity: number) => void;
   clearCart: () => void;
@@ -63,9 +73,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(CART_KEY)
       .then((stored) => {
-        if (stored) {
-          setItems(JSON.parse(stored) as CartItem[]);
+        if (!stored) return;
+        const parsed = JSON.parse(stored) as CartItem[];
+        /** One shop per cart — keep the first shop if an old multi-shop cart was saved. */
+        const products = withoutDelivery(parsed);
+        const keepShop = products.map((item) => shopIdOf(item.product)).find(Boolean) || '';
+        if (!keepShop) {
+          setItems(parsed);
+          return;
         }
+        setItems(
+          parsed.filter(
+            (item) =>
+              isDeliveryCartProduct(item.product) || shopIdOf(item.product) === keepShop,
+          ),
+        );
       })
       .finally(() => setIsReady(true));
   }, []);
@@ -167,32 +189,49 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addToCart = useCallback(
-    (product: Product, quantity = 1) => {
+    (product: Product, quantity = 1): AddToCartResult => {
       if (isDeliveryCartProduct(product)) {
-        return;
+        return { ok: true, switchedShop: false };
       }
+
+      const products = withoutDelivery(itemsRef.current);
+      const nextShop = shopIdOf(product);
+      const existingShop = products.map((item) => shopIdOf(item.product)).find(Boolean) || '';
+      const previousShopName =
+        products.find((item) => shopIdOf(item.product) === existingShop)?.product.shopName ||
+        undefined;
+      const switchedShop = Boolean(
+        existingShop && nextShop && existingShop !== nextShop && products.length > 0,
+      );
 
       let shouldSyncFee = false;
 
       setItems((current) => {
-        const existing = current.find(
+        const base = switchedShop ? [] : withoutDelivery(current);
+        const existing = base.find(
           (item) => String(item.product.id) === String(product.id),
         );
         const next = existing
-          ? current.map((item) =>
+          ? base.map((item) =>
               String(item.product.id) === String(product.id)
                 ? { ...item, quantity: item.quantity + quantity }
                 : item,
             )
-          : [...current, { product, quantity }];
+          : [...base, { product, quantity }];
 
-        shouldSyncFee = withoutDelivery(next).length > 0;
+        shouldSyncFee = next.length > 0;
         return next;
       });
 
       if (shouldSyncFee) {
         void syncDeliveryFee();
       }
+
+      return {
+        ok: true,
+        switchedShop,
+        previousShopName: switchedShop ? previousShopName : undefined,
+      };
     },
     [syncDeliveryFee],
   );
@@ -302,6 +341,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const productItems = useMemo(() => withoutDelivery(items), [items]);
 
+  const cartShopId = useMemo(() => {
+    for (const item of productItems) {
+      const id = shopIdOf(item.product);
+      if (id) return id;
+    }
+    return '';
+  }, [productItems]);
+
+  const cartShopName = useMemo(() => {
+    if (!cartShopId) return '';
+    return (
+      productItems.find((item) => shopIdOf(item.product) === cartShopId)?.product.shopName ||
+      ''
+    );
+  }, [cartShopId, productItems]);
+
   const deliveryFeeAmount = useMemo(() => {
     const delivery = items.find((item) => isDeliveryCartProduct(item.product));
     if (!delivery) {
@@ -325,6 +380,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     () => ({
       items,
       productItems,
+      cartShopId,
+      cartShopName,
       totalItems,
       totalAmount,
       deliveryFeeAmount,
@@ -339,6 +396,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [
       items,
       productItems,
+      cartShopId,
+      cartShopName,
       totalItems,
       totalAmount,
       deliveryFeeAmount,

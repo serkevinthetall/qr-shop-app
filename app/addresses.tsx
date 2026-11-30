@@ -147,6 +147,18 @@ export default function AddressesScreen() {
                   mutedColor={colors.textMuted}
                 />
                 <View style={styles.cardActions}>
+                  {address.isDefault ? (
+                    <Text
+                      style={{
+                        color: colors.primary,
+                        fontSize: fs(rs(12)),
+                        lineHeight: lh(12),
+                        fontWeight: '700',
+                        marginRight: 4,
+                      }}>
+                      {t('addresses.mainAccountAddress')}
+                    </Text>
+                  ) : null}
                   {canEditAddress(address, mainAddress) ? (
                     <>
                       <Button
@@ -162,9 +174,7 @@ export default function AddressesScreen() {
                         {t('addresses.delete')}
                       </Button>
                     </>
-                  ) : (
-                    <Text style={{ color: colors.textMuted, fontSize: fs(rs(12)), lineHeight: lh(12) }}>{t('addresses.mainAccountAddress')}</Text>
-                  )}
+                  ) : null}
                 </View>
               </LiquidSurface>
             ))}
