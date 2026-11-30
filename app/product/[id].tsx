@@ -389,24 +389,37 @@ export default function ProductDetailScreen() {
             </Text>
           ) : null}
 
-          <ProductFoodInfoSheet
-            foodInfo={product.foodInfo}
-            labels={{
-              ingredients: labels.foodIngredients,
-              allergen: labels.foodAllergen,
-              nutrition: labels.foodNutrition,
-              serving: labels.foodServing,
-              energy: labels.foodEnergy,
-              fat: labels.foodFat,
-              sodium: labels.foodSodium,
-              storage: labels.foodStorage,
-              disclaimer: labels.foodDisclaimer,
-            }}
-          />
-
-          {!product.foodInfo?.enabled && (longDescription || internalNotes || description) ? (
+          {product.foodInfo?.enabled ? (
             <>
-              <Text style={[styles.sectionTitle, { color: colors.text, fontSize: fs(16), lineHeight: lh(16) }]}>
+              <Text
+                style={[
+                  styles.sectionTitle,
+                  { color: colors.text, fontSize: fs(16), lineHeight: lh(16) },
+                ]}>
+                {labels.description}
+              </Text>
+              <ProductFoodInfoSheet
+                foodInfo={product.foodInfo}
+                labels={{
+                  ingredients: labels.foodIngredients,
+                  allergen: labels.foodAllergen,
+                  nutrition: labels.foodNutrition,
+                  serving: labels.foodServing,
+                  energy: labels.foodEnergy,
+                  fat: labels.foodFat,
+                  sodium: labels.foodSodium,
+                  storage: labels.foodStorage,
+                  disclaimer: labels.foodDisclaimer,
+                }}
+              />
+            </>
+          ) : longDescription || internalNotes || description ? (
+            <>
+              <Text
+                style={[
+                  styles.sectionTitle,
+                  { color: colors.text, fontSize: fs(16), lineHeight: lh(16) },
+                ]}>
                 {labels.description}
               </Text>
               {longDescription || internalNotes ? (

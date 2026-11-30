@@ -11,8 +11,16 @@ export type ProductFoodInfo = {
 };
 
 export function parseProductFoodInfo(raw: unknown): ProductFoodInfo | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
-  const o = raw as Record<string, unknown>;
+  let value = raw;
+  if (typeof value === 'string' && value.trim()) {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const o = value as Record<string, unknown>;
   if (o.enabled !== true) return undefined;
   const info: ProductFoodInfo = {
     enabled: true,

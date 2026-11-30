@@ -88,7 +88,20 @@ function mapAppProduct(row: MallRow): Product {
         }
       : null,
     compare_at: compareAtKs,
-    foodInfo: parseProductFoodInfo(row.foodInfo),
+    /** Prefer structured foodInfo; also accept foodInfoJson string from older payloads. */
+    foodInfo:
+      parseProductFoodInfo(row.foodInfo) ||
+      parseProductFoodInfo(
+        typeof row.foodInfoJson === 'string'
+          ? (() => {
+              try {
+                return JSON.parse(row.foodInfoJson);
+              } catch {
+                return null;
+              }
+            })()
+          : row.foodInfoJson,
+      ),
   };
 }
 

@@ -47,6 +47,8 @@ export type FulfillmentAvailability = {
 type FulfillmentCheckoutSectionProps = {
   token: string;
   shopId: string;
+  /** Other shops in a multi-shop cart — fees are summed; options require all shops. */
+  extraShopIds?: string[];
   onError: (message: string) => void;
   onFulfillmentChange: (method: FulfillmentMethod) => void;
   onAddressSelectionChange?: (addressId: string | null) => void;
@@ -123,6 +125,7 @@ export const FulfillmentCheckoutSection = forwardRef<
   {
     token,
     shopId,
+    extraShopIds = [],
     onError,
     onFulfillmentChange,
     onAddressSelectionChange,
@@ -353,25 +356,39 @@ export const FulfillmentCheckoutSection = forwardRef<
 
       setIsLoadingOptions(true);
       try {
-        const settings = await fetchShopDeliverySettings(shopId);
+        const allShopIds = [
+          shopId,
+          ...extraShopIds.filter((id) => id && id !== shopId),
+        ];
+        const settingsList = await Promise.all(
+          allShopIds.map((id) => fetchShopDeliverySettings(id)),
+        );
         if (cancelled) return;
-        setShopDeliveryOn(settings.deliveryEnabled);
-        setShopExpressOn(settings.expressEnabled);
+        const deliveryEnabled = settingsList.every((s) => s.deliveryEnabled);
+        const expressEnabled = settingsList.every((s) => s.expressEnabled);
+        setShopDeliveryOn(deliveryEnabled);
+        setShopExpressOn(expressEnabled);
 
-        let nextCanPickup = settings.pickupEnabled;
+        let nextCanPickup = settingsList.every((s) => s.pickupEnabled);
         let nextCanDelivery = false;
         let nextCanExpress = false;
         let nextDeliveryFee: number | null = null;
         let nextExpressFee: number | null = null;
 
         if (townshipId) {
-          const quote = await fetchShopDeliveryQuote(shopId, townshipId);
+          const quotes = await Promise.all(
+            allShopIds.map((id) => fetchShopDeliveryQuote(id, townshipId)),
+          );
           if (cancelled) return;
-          nextCanPickup = quote.canPickup;
-          nextCanDelivery = quote.canDelivery;
-          nextCanExpress = quote.canExpress;
-          nextDeliveryFee = quote.deliveryFeeKs;
-          nextExpressFee = quote.expressFeeKs;
+          nextCanPickup = quotes.every((q) => q.canPickup);
+          nextCanDelivery = quotes.every((q) => q.canDelivery);
+          nextCanExpress = quotes.every((q) => q.canExpress);
+          nextDeliveryFee = quotes.every((q) => q.deliveryFeeKs != null)
+            ? quotes.reduce((s, q) => s + (q.deliveryFeeKs || 0), 0)
+            : null;
+          nextExpressFee = quotes.every((q) => q.expressFeeKs != null)
+            ? quotes.reduce((s, q) => s + (q.expressFeeKs || 0), 0)
+            : null;
         }
 
         setCanPickup(nextCanPickup);
@@ -393,7 +410,7 @@ export const FulfillmentCheckoutSection = forwardRef<
         }
 
         const nextClosed =
-          (!nextCanPickup && !settings.deliveryEnabled && !settings.expressEnabled) ||
+          (!nextCanPickup && !deliveryEnabled && !expressEnabled) ||
           (Boolean(townshipId) && !nextCanPickup && !nextCanDelivery && !nextCanExpress);
 
         emitAvailability({
@@ -436,7 +453,7 @@ export const FulfillmentCheckoutSection = forwardRef<
     return () => {
       cancelled = true;
     };
-  }, [emitAvailability, onFulfillmentChange, shopId, shopPhone, t, townshipId]);
+  }, [emitAvailability, extraShopIds, onFulfillmentChange, shopId, shopPhone, t, townshipId]);
 
   useImperativeHandle(
     ref,

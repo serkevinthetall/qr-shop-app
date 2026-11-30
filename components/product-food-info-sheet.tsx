@@ -141,7 +141,7 @@ export function ProductFoodInfoSheet({ foodInfo, labels }: Props) {
 
 const styles = StyleSheet.create({
   wrap: {
-    marginTop: 16,
+    marginTop: 4,
   },
   section: {
     borderTopWidth: StyleSheet.hairlineWidth,

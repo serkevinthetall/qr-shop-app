@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 
 import { useAuth } from '@/contexts/auth-context';
 import {
+  deliveryFeeToProduct,
   isDeliveryCartProduct,
 } from '@/services/delivery-fee-api';
 import type { Product } from '@/types/product';
@@ -44,8 +45,16 @@ function withoutDelivery(items: CartItem[]) {
   return items.filter((item) => !isDeliveryCartProduct(item.product));
 }
 
+function shopIdOf(product: Product): string {
+  const direct = String(product.shopId || '').trim();
+  if (direct) return direct;
+  const raw = String(product.id || '');
+  const idx = raw.indexOf('__');
+  return idx > 0 ? raw.slice(0, idx) : '';
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [isDeliveryFeeLoading, setIsDeliveryFeeLoading] = useState(false);
@@ -81,6 +90,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     wasLoggedIn.current = !!user;
   }, [user, isReady]);
 
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
   const syncDeliveryFee = useCallback(
     async (
       options: {
@@ -89,11 +101,69 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         mode?: 'delivery' | 'pickup' | 'express';
       } = {},
     ) => {
-      void options;
-      setIsDeliveryFeeLoading(false);
-      setItems((current) => withoutDelivery(current));
+      if (options.mode === 'pickup') {
+        setIsDeliveryFeeLoading(false);
+        setItems((current) => withoutDelivery(current));
+        return;
+      }
+
+      setIsDeliveryFeeLoading(true);
+      try {
+        const products = withoutDelivery(itemsRef.current);
+        const shopIds = [
+          ...new Set(products.map((item) => shopIdOf(item.product)).filter(Boolean)),
+        ];
+        if (!shopIds.length || !token) {
+          setItems((current) => withoutDelivery(current));
+          return;
+        }
+
+        let townshipId = String(options.zip || '').trim();
+        if (!townshipId) {
+          const { fetchAddresses } = await import('@/services/address-api');
+          const addresses = await fetchAddresses(token);
+          const selected = options.addressId
+            ? addresses.find((a) => String(a.id) === String(options.addressId))
+            : addresses.find((a) => a.isDefault) || addresses[0];
+          townshipId = String(selected?.zip || '').trim();
+        }
+        if (!townshipId) {
+          setItems((current) => withoutDelivery(current));
+          return;
+        }
+
+        const { fetchShopDeliveryQuote } = await import('@/services/shop-delivery-api');
+        const quotes = await Promise.all(
+          shopIds.map((id) =>
+            fetchShopDeliveryQuote(id, townshipId).catch(() => null),
+          ),
+        );
+        const feeKs = quotes.reduce((sum, q) => {
+          if (!q?.canDelivery || q.deliveryFeeKs == null) return sum;
+          return sum + Math.max(0, Number(q.deliveryFeeKs) || 0);
+        }, 0);
+
+        const feeProduct = deliveryFeeToProduct({
+          template_id: '__delivery_fee__',
+          product_id: '__delivery_fee__',
+          name: 'Delivery',
+          list_price: feeKs,
+          postal: townshipId,
+        });
+
+        setItems((current) => {
+          const base = withoutDelivery(current);
+          if (!base.length) return [];
+          if (feeKs <= 0) return base;
+          return [...base, { product: feeProduct, quantity: 1 }];
+        });
+      } catch {
+        setItems((current) => withoutDelivery(current));
+      } finally {
+        setIsDeliveryFeeLoading(false);
+      }
     },
-    [],
+    [token],
   );
 
   const addToCart = useCallback(

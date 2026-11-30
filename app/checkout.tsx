@@ -68,16 +68,24 @@ export default function CheckoutScreen() {
   const [fulfillmentClosed, setFulfillmentClosed] = useState(false);
   const [quotedFeeKs, setQuotedFeeKs] = useState(0);
 
-  const checkoutShopId = useMemo(() => {
+  const checkoutShopIds = useMemo(() => {
+    const ids: string[] = [];
+    const seen = new Set<string>();
     for (const item of productItems) {
-      const id = String(item.product.shopId || '').trim();
-      if (id) return id;
-      const raw = String(item.product.id || '');
-      const idx = raw.indexOf('__');
-      if (idx > 0) return raw.slice(0, idx);
+      let id = String(item.product.shopId || '').trim();
+      if (!id) {
+        const raw = String(item.product.id || '');
+        const idx = raw.indexOf('__');
+        if (idx > 0) id = raw.slice(0, idx);
+      }
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
     }
-    return '';
+    return ids;
   }, [productItems]);
+  const checkoutShopId = checkoutShopIds[0] || '';
+  const extraCheckoutShopIds = useMemo(() => checkoutShopIds.slice(1), [checkoutShopIds]);
 
   const displayTotal = useMemo(() => {
     const productsTotal = productItems.reduce(
@@ -129,17 +137,34 @@ export default function CheckoutScreen() {
   }, [syncDeliveryFee]);
 
   useEffect(() => {
-    if (!checkoutShopId) {
+    if (!checkoutShopIds.length) {
       setPaymentMethods([]);
       return;
     }
     let cancelled = false;
-    void fetchShopPayments(checkoutShopId)
-      .then((methods) => {
+    void Promise.all(checkoutShopIds.map((id) => fetchShopPayments(id)))
+      .then((lists) => {
         if (cancelled) return;
-        setPaymentMethods(methods);
+        const [first, ...rest] = lists;
+        const methods = (first || []).filter(
+          (m) => m.enabled && rest.every((list) => list.some((x) => x.id === m.id && x.enabled)),
+        );
+        const fallback =
+          methods.length > 0
+            ? methods
+            : [
+                {
+                  id: 'cod',
+                  enabled: true,
+                  qrUrl: null,
+                  label: 'Cash on delivery',
+                  shortLabel: 'COD',
+                  needsQr: false,
+                } satisfies ShopPaymentMethod,
+              ];
+        setPaymentMethods(fallback);
         setPaymentMethod((current) =>
-          methods.some((m) => m.id === current) ? current : methods[0]?.id || 'cod',
+          fallback.some((m) => m.id === current) ? current : fallback[0]?.id || 'cod',
         );
       })
       .catch(() => {
@@ -159,7 +184,7 @@ export default function CheckoutScreen() {
     return () => {
       cancelled = true;
     };
-  }, [checkoutShopId]);
+  }, [checkoutShopIds]);
 
   useEffect(() => {
     if (!isWalletPayment(paymentMethod)) {
@@ -329,6 +354,7 @@ export default function CheckoutScreen() {
             ref={fulfillmentRef}
             token={token}
             shopId={checkoutShopId}
+            extraShopIds={extraCheckoutShopIds}
             onError={handleAddressError}
             onFulfillmentChange={handleFulfillmentChange}
             onAddressSelectionChange={handleAddressSelectionChange}

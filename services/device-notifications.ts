@@ -339,8 +339,8 @@ export function addNotificationNavigationListeners(navigate: NotificationRouteHa
       );
 
       Notifications.getLastNotificationResponseAsync()
-        .then((response) => {
-          if (!response) {
+        .then(async (response) => {
+          if (!response || !active) {
             return;
           }
 
@@ -348,6 +348,12 @@ export function addNotificationNavigationListeners(navigate: NotificationRouteHa
             response.notification.request.content.data as Record<string, unknown>,
             navigate,
           );
+          /** Clear so later cold starts do not re-navigate from the same tap. */
+          try {
+            await Notifications.clearLastNotificationResponseAsync?.();
+          } catch {
+            /* older expo-notifications — ignore */
+          }
         })
         .catch(() => {
           // Ignore cold-start navigation errors.

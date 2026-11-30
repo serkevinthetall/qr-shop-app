@@ -205,7 +205,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    void logoutFromApi(sessionToken, 4000).catch(() => undefined);
+    void (async () => {
+      try {
+        const { getExpoPushToken } = await import('@/services/device-notifications');
+        const { unregisterPushToken } = await import('@/services/notification-api');
+        const expoPushToken = await getExpoPushToken().catch(() => null);
+        await unregisterPushToken(sessionToken, expoPushToken).catch(() => undefined);
+      } catch {
+        /* ignore */
+      }
+      await logoutFromApi(sessionToken, 4000).catch(() => undefined);
+    })();
   }, [persistSession, token]);
 
   const value = useMemo<AuthContextValue>(
