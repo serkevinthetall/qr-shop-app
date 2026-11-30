@@ -226,13 +226,8 @@ export default function ProductDetailScreen() {
 
     Keyboard.dismiss();
     hapticSuccess();
-    const result = addToCart(product, quantity);
-    if (result.switchedShop) {
-      const shop = product.shopName || product.name;
-      setSnackbar(t('cart.switchedShop', { shop }));
-    } else {
-      setSnackbar(labels.added);
-    }
+    addToCart(product, quantity);
+    setSnackbar(labels.added);
   };
 
   const handleMessageShop = () => {
@@ -509,14 +504,8 @@ export default function ProductDetailScreen() {
                       product={item}
                       width={150}
                       onPressCard={() => openSimilarProduct(item)}
-                      onCartFeedback={(p, meta) =>
-                        setSnackbar(
-                          meta?.switchedShop
-                            ? t('cart.switchedShop', {
-                                shop: p.shopName || p.name,
-                              })
-                            : t('products.addedToCart', { name: p.name }),
-                        )
+                      onCartFeedback={(p) =>
+                        setSnackbar(t('products.addedToCart', { name: p.name }))
                       }
                     />
                   ))}

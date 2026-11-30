@@ -24,6 +24,16 @@ type MePayload = {
   };
 };
 
+function mapProfile(user: NonNullable<MePayload['user']>): CustomerProfile {
+  return {
+    id: String(user.id),
+    name: String(user.name || '').trim(),
+    email: String(user.email || '').trim(),
+    phone: String(user.phone || '').trim(),
+    tags: [],
+  };
+}
+
 export async function fetchCustomerProfile(token: string): Promise<CustomerProfile | null> {
   const { response, data } = await apiRequest<unknown>('/api/auth/me', { token });
 
@@ -38,13 +48,35 @@ export async function fetchCustomerProfile(token: string): Promise<CustomerProfi
     return null;
   }
 
-  return {
-    id: String(user.id),
-    name: String(user.name || '').trim(),
-    email: String(user.email || '').trim(),
-    phone: String(user.phone || '').trim(),
-    tags: [],
-  };
+  return mapProfile(user);
+}
+
+export async function updateCustomerProfile(
+  token: string,
+  input: { name?: string; email?: string },
+): Promise<CustomerProfile> {
+  const body: Record<string, string> = {};
+  if (input.name !== undefined) body.name = input.name.trim();
+  if (input.email !== undefined) body.email = input.email.trim();
+
+  const { response, data } = await apiRequest<unknown>('/api/auth/me', {
+    method: 'PATCH',
+    token,
+    body,
+  });
+
+  throwIfUnauthorized(response);
+  if (!response.ok) {
+    throw new Error(platformErrorMessage(data, getApiFallbackMessage('updateProfile')));
+  }
+
+  const payload = unwrapPlatformData<MePayload>(data);
+  const user = payload?.user;
+  if (!user) {
+    throw new Error(getApiFallbackMessage('updateProfile'));
+  }
+
+  return mapProfile(user);
 }
 
 export async function fetchPartnerTags(_token: string) {

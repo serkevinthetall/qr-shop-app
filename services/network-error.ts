@@ -70,6 +70,7 @@ export function getApiFallbackMessage(
     | 'loadDeliveryFee'
     | 'loadPickupPoints'
     | 'loadProfile'
+    | 'updateProfile'
     | 'generic',
 ) {
   return translate(currentLanguage, `errors.${key}`);

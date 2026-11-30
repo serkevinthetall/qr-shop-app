@@ -59,7 +59,7 @@ export function getProductCardMinHeight(
   return Math.ceil(imageHeight + contentPadding + nameHeight + bottomRow);
 }
 
-type CartFeedback = (product: Product, meta?: { switchedShop?: boolean }) => void;
+type CartFeedback = (product: Product) => void;
 
 type ProductCardProps = {
   product: Product;
@@ -96,8 +96,8 @@ function CardQtyControl({
     setDraft(String(quantity));
   }, [quantity]);
 
-  const bumpFeedback = (switchedShop = false) => {
-    onCartFeedback?.(product, { switchedShop });
+  const bumpFeedback = () => {
+    onCartFeedback?.(product);
   };
 
   const applyQuantity = (next: number) => {
@@ -127,8 +127,8 @@ function CardQtyControl({
 
     if (quantity <= 0) {
       hapticSuccess();
-      const result = addToCart(product, 1);
-      bumpFeedback(result.switchedShop);
+      addToCart(product, 1);
+      bumpFeedback();
       return;
     }
 

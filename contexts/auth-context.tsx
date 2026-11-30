@@ -193,6 +193,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [persistSession],
   );
 
+  const updateUser = useCallback(
+    async (patch: Partial<Pick<User, 'name' | 'email' | 'phone' | 'login'>>) => {
+      if (!token || !user) return;
+      const next: User = {
+        ...user,
+        ...patch,
+        name: patch.name !== undefined ? patch.name : user.name,
+        email: patch.email !== undefined ? patch.email : user.email,
+        phone: patch.phone !== undefined ? patch.phone : user.phone,
+        login: patch.login !== undefined ? patch.login : user.login,
+      };
+      await persistSession({ token, user: next });
+    },
+    [persistSession, token, user],
+  );
+
   const signOut = useCallback(async () => {
     const sessionToken = token;
 
@@ -219,8 +235,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [persistSession, token]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, token, isLoading, signIn, signUp, signOut }),
-    [user, token, isLoading, signIn, signUp, signOut],
+    () => ({ user, token, isLoading, signIn, signUp, updateUser, signOut }),
+    [user, token, isLoading, signIn, signUp, updateUser, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

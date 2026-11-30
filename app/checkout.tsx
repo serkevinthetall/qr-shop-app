@@ -1,4 +1,4 @@
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -53,36 +53,47 @@ import { isLiquidUiEnabled } from '@/utils/liquid-ui';
 
 export default function CheckoutScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ shopId?: string }>();
   const colors = useAppColors();
   const { isDark } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { rs, horizontalPadding, contentMaxWidth } = useResponsive();
   const { token, user } = useAuth();
-  const { productItems, clearCart, syncDeliveryFee } = useCart();
+  const { productItems, shopGroups, removeShopFromCart, syncDeliveryFee } = useCart();
   const { language, t, fs, lh } = useLanguage();
   const liquid = isLiquidUiEnabled();
   const fulfillmentRef = useRef<FulfillmentCheckoutHandle>(null);
   const scrollRef = useRef<ScrollView>(null);
   const notesFieldRef = useRef<View>(null);
-  const [fulfillmentMethod, setFulfillmentMethod] = useState<FulfillmentMethod>('delivery');
+  const [fulfillmentMethod, setFulfillmentMethod] = useState<FulfillmentMethod | null>(null);
   const [fulfillmentClosed, setFulfillmentClosed] = useState(false);
   const [quotedFeeKs, setQuotedFeeKs] = useState(0);
 
-  /** One shop per checkout — cart already enforces this; keep first shop only. */
-  const checkoutShopId = useMemo(() => {
-    for (const item of productItems) {
-      let id = String(item.product.shopId || '').trim();
-      if (!id) {
-        const raw = String(item.product.id || '');
-        const idx = raw.indexOf('__');
-        if (idx > 0) id = raw.slice(0, idx);
-      }
-      if (id) return id;
+  const paramShopId = String(params.shopId || '').trim();
+  const [selectedShopId, setSelectedShopId] = useState(paramShopId);
+
+  useEffect(() => {
+    if (paramShopId) {
+      setSelectedShopId(paramShopId);
+      return;
     }
-    return '';
-  }, [productItems]);
+    if (shopGroups.length === 1) {
+      setSelectedShopId(shopGroups[0].shopId);
+    }
+  }, [paramShopId, shopGroups]);
+
+  /** One merchant per checkout — cart may hold several shops. */
+  const checkoutShopId = selectedShopId;
+  const checkoutShopName = useMemo(() => {
+    return (
+      shopGroups.find((g) => g.shopId === checkoutShopId)?.shopName ||
+      productItems.find((item) => String(item.product.shopId || '') === checkoutShopId)?.product
+        .shopName ||
+      ''
+    );
+  }, [checkoutShopId, productItems, shopGroups]);
   const checkoutItems = useMemo(() => {
-    if (!checkoutShopId) return productItems;
+    if (!checkoutShopId) return [];
     return productItems.filter((item) => {
       let id = String(item.product.shopId || '').trim();
       if (!id) {
@@ -123,12 +134,30 @@ export default function CheckoutScreen() {
   }, []);
 
   const handleFulfillmentChange = useCallback((method: FulfillmentMethod) => {
-    setFulfillmentMethod(method);
+    setFulfillmentMethod((prev) => (prev === method ? prev : method));
     if (method === 'pickup') {
       setPreferredDeliveryDate('');
       setDeliveryNotes('');
+      setPaymentMethod((current) => {
+        const hasCash = paymentMethods.some((m) => m.id === 'cash' && m.enabled);
+        if (hasCash) return 'cash';
+        return current === 'cash' ? 'cod' : current;
+      });
+    } else if (method === 'delivery' || method === 'express') {
+      setPaymentMethod((current) => {
+        if (current !== 'cash') return current;
+        const hasCod = paymentMethods.some((m) => m.id === 'cod' && m.enabled);
+        return hasCod ? 'cod' : current;
+      });
     }
-  }, []);
+  }, [paymentMethods]);
+
+  /** Switching shop clears method until that shop's options load. */
+  useEffect(() => {
+    setFulfillmentMethod(null);
+    setFulfillmentClosed(false);
+    setQuotedFeeKs(0);
+  }, [checkoutShopId]);
 
   const handleAddressSelectionChange = useCallback((_addressId: string | null) => {
     // Township / fee refresh is handled inside FulfillmentCheckoutSection.
@@ -139,9 +168,13 @@ export default function CheckoutScreen() {
     setQuotedFeeKs(availability.feeKs);
   }, []);
 
+  /**
+   * Checkout shows fee from fulfillment quotes — strip cart Delivery line so
+   * method toggles do not flicker the cart / totals.
+   */
   useEffect(() => {
     void syncDeliveryFee({ mode: 'pickup' });
-  }, [syncDeliveryFee]);
+  }, [checkoutShopId, syncDeliveryFee]);
 
   useEffect(() => {
     if (!checkoutShopId) {
@@ -195,6 +228,25 @@ export default function CheckoutScreen() {
       setSlipLocalUri(null);
     }
   }, [paymentMethod]);
+
+  /** Delivery / express must never keep Pay at store selected. */
+  useEffect(() => {
+    if (fulfillmentMethod !== 'delivery' && fulfillmentMethod !== 'express') return;
+    if (paymentMethod !== 'cash') return;
+    const hasCod = paymentMethods.some((m) => m.id === 'cod' && m.enabled);
+    const next =
+      (hasCod ? 'cod' : paymentMethods.find((m) => m.id !== 'cash')?.id) || 'cod';
+    setPaymentMethod(next);
+  }, [fulfillmentMethod, paymentMethod, paymentMethods]);
+
+  const visiblePaymentMethods = useMemo(() => {
+    return paymentMethods.filter((method) => {
+      if (method.id === 'cash') return fulfillmentMethod === 'pickup';
+      if (method.id === 'cod')
+        return fulfillmentMethod === 'delivery' || fulfillmentMethod === 'express';
+      return true;
+    });
+  }, [paymentMethods, fulfillmentMethod]);
 
   const selectedPayment = useMemo(
     () => paymentMethods.find((m) => m.id === paymentMethod) || paymentMethods[0] || null,
@@ -255,8 +307,12 @@ export default function CheckoutScreen() {
       return;
     }
 
-    if (!checkoutItems.length) {
-      setError(t('checkout.errorEmptyCart'));
+    if (!checkoutShopId || !checkoutItems.length) {
+      setError(
+        shopGroups.length > 1
+          ? t('cart.selectShopToCheckout')
+          : t('checkout.errorEmptyCart'),
+      );
       return;
     }
 
@@ -320,7 +376,7 @@ export default function CheckoutScreen() {
         })),
       });
 
-      clearCart();
+      removeShopFromCart(checkoutShopId);
       hapticSuccess();
       setShowCelebration(true);
       const canAskRating = await shouldAutoPromptStoreRating();
@@ -353,8 +409,89 @@ export default function CheckoutScreen() {
             paddingBottom: Math.max(24, insets.bottom + 16),
           },
         ]}>
+        {!checkoutShopId && shopGroups.length > 1 ? (
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text
+              style={[
+                styles.cardTitle,
+                { color: colors.text, fontSize: fs(16), lineHeight: lh(16) },
+              ]}>
+              {t('cart.selectShopToCheckout')}
+            </Text>
+            {shopGroups.map((group) => (
+              <Pressable
+                key={group.shopId}
+                onPress={() => setSelectedShopId(group.shopId)}
+                style={[
+                  styles.shopPickRow,
+                  {
+                    borderColor: colors.border,
+                    backgroundColor: colors.inputBg,
+                  },
+                ]}>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      color: colors.text,
+                      fontSize: fs(15),
+                      lineHeight: lh(15),
+                      fontWeight: '700',
+                    }}
+                    numberOfLines={1}>
+                    {group.shopName}
+                  </Text>
+                  <Text
+                    style={{
+                      color: colors.textMuted,
+                      fontSize: fs(12),
+                      lineHeight: lh(12),
+                      marginTop: 2,
+                    }}>
+                    {t('cart.itemsCount', { count: group.itemCount })} · {formatPrice(group.subtotal)}
+                  </Text>
+                </View>
+                <Text style={{ color: colors.primary, fontWeight: '700' }}>{t('cart.checkoutShop')}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {checkoutShopId && checkoutShopName ? (
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text
+              style={{
+                color: colors.textMuted,
+                fontSize: fs(12),
+                lineHeight: lh(12),
+                fontWeight: '700',
+                letterSpacing: 0.3,
+              }}>
+              {t('cart.oneShopOnly')}
+            </Text>
+            <Text
+              style={{
+                color: colors.text,
+                fontSize: fs(16),
+                lineHeight: lh(16),
+                fontWeight: '800',
+                marginTop: 4,
+              }}
+              numberOfLines={2}>
+              {checkoutShopName}
+            </Text>
+            {shopGroups.length > 1 ? (
+              <Pressable onPress={() => setSelectedShopId('')} style={{ marginTop: 8 }}>
+                <Text style={{ color: colors.primary, fontSize: fs(13), fontWeight: '600' }}>
+                  {t('cart.selectShopToCheckout')}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
         {token && checkoutShopId ? (
           <FulfillmentCheckoutSection
+            key={checkoutShopId}
             ref={fulfillmentRef}
             token={token}
             shopId={checkoutShopId}
@@ -425,14 +562,14 @@ export default function CheckoutScreen() {
             {t('checkout.payment')}
           </Text>
           <View style={styles.paymentChips}>
-            {paymentMethods.map((method) => {
+            {visiblePaymentMethods.map((method) => {
               const selected = method.id === paymentMethod;
               const label =
-                method.id === 'cod'
-                  ? fulfillmentMethod === 'pickup'
-                    ? t('checkout.cash')
-                    : t('checkout.cod')
-                  : method.shortLabel || method.label;
+                method.id === 'cash'
+                  ? t('checkout.cash')
+                  : method.id === 'cod'
+                    ? t('checkout.cod')
+                    : method.shortLabel || method.label;
               return (
                 <Pressable
                   key={method.id}
@@ -569,7 +706,9 @@ export default function CheckoutScreen() {
           mode="contained"
           onPress={handleCheckout}
           loading={isSubmitting}
-          disabled={isSubmitting || fulfillmentClosed || !checkoutShopId}
+          disabled={
+            isSubmitting || fulfillmentClosed || !checkoutShopId || !fulfillmentMethod
+          }
           contentStyle={styles.submitButton}>
           {t('checkout.placeOrder')}
         </Button>
@@ -612,6 +751,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     marginBottom: 8,
+  },
+  shopPickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    marginTop: 8,
   },
   summaryLine: {
     paddingVertical: 12,

@@ -7,7 +7,9 @@ import {
   Animated,
   AppState,
   Easing,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,7 +17,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Button, SegmentedButtons, Switch } from 'react-native-paper';
+import { Button, HelperText, SegmentedButtons, Switch, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TabAppToast } from '@/components/app-toast';
@@ -43,9 +45,10 @@ import { useNotifications } from '@/contexts/notification-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
+import { inputCaretProps, paperTextInputContentStyle, textInputContentStyle } from '@/constants/text-input';
 import { takeAccountBootstrap } from '@/services/catalog-bootstrap';
 import { getUserFacingError } from '@/services/auth-error';
-import { fetchCustomerProfile } from '@/services/customer-api';
+import { fetchCustomerProfile, updateCustomerProfile } from '@/services/customer-api';
 import { fetchMembership, fetchMembershipCoupons } from '@/services/membership-api';
 import {
   clearMembershipUpgradePending,
@@ -164,8 +167,8 @@ export default function AccountScreen() {
   const colors = useAppColors();
   const { theme, preference, followSystem, setFollowSystem, setPreference, isDark } = useThemeMode();
   const { rs, horizontalPadding, contentMaxWidth, isWebsiteLayout } = useResponsive();
-  const { user, token, signOut } = useAuth();
-  const { t, fs, lh } = useLanguage();
+  const { user, token, updateUser, signOut } = useAuth();
+  const { t, fs, lh, language } = useLanguage();
   const { unreadCount } = useNotifications();
   const { unreadCount: chatUnreadCount } = useChat();
   const { count: wishlistCount } = useWishlist();
@@ -189,6 +192,11 @@ export default function AccountScreen() {
   const [upgradeModalVisible, setUpgradeModalVisible] = useState(false);
   const [isSubmittingUpgrade, setIsSubmittingUpgrade] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [editProfileVisible, setEditProfileVisible] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editProfileError, setEditProfileError] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const membershipLevel = membership?.x_studio_membership_level;
   const isPaidMember = isProOrPremiumMember(membershipLevel);
@@ -409,6 +417,28 @@ export default function AccountScreen() {
           backgroundColor={colors.card}
           glassStyle="regular"
           interactive>
+          <View style={styles.profileHeader}>
+            <Text style={[styles.themeTitle, { color: colors.text, fontSize: fs(rs(16)), lineHeight: lh(16) }]}>
+              {t('account.title')}
+            </Text>
+            <Button
+              mode="text"
+              compact
+              icon="pencil-outline"
+              onPress={withHapticPress(() => {
+                setEditName(user?.name || (contact.name !== '-' ? contact.name : '') || '');
+                setEditEmail(
+                  user?.email ||
+                    (user?.login && String(user.login).includes('@') ? String(user.login) : '') ||
+                    (contact.email !== '-' ? contact.email : '') ||
+                    '',
+                );
+                setEditProfileError('');
+                setEditProfileVisible(true);
+              })}>
+              {t('account.editProfile')}
+            </Button>
+          </View>
           <InfoRow label={t('account.myName')} value={user?.name ?? '-'} colors={colors} rs={rs} fs={fs} lh={lh} />
           <InfoRow
             label={t('account.phone')}
@@ -938,6 +968,151 @@ export default function AccountScreen() {
       ) : null}
 
       <Modal
+        visible={editProfileVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => {
+          if (!isSavingProfile) setEditProfileVisible(false);
+        }}>
+        <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <View style={[styles.editProfileHeader, { borderBottomColor: colors.border }]}>
+              <Button
+                mode="text"
+                onPress={() => setEditProfileVisible(false)}
+                disabled={isSavingProfile}>
+                {t('common.cancel')}
+              </Button>
+              <Text
+                style={[
+                  styles.themeTitle,
+                  { color: colors.text, fontSize: fs(rs(17)), lineHeight: lh(17), flex: 1, textAlign: 'center' },
+                ]}>
+                {t('account.editProfileTitle')}
+              </Text>
+              <Button
+                mode="text"
+                onPress={() => {
+                  void (async () => {
+                    if (!token) return;
+                    const name = editName.trim();
+                    const email = editEmail.trim().toLowerCase();
+                    if (!name) {
+                      setEditProfileError(t('account.profileNameRequired'));
+                      return;
+                    }
+                    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                      setEditProfileError(t('account.profileEmailInvalid'));
+                      return;
+                    }
+                    setEditProfileError('');
+                    setIsSavingProfile(true);
+                    try {
+                      const profile = await updateCustomerProfile(token, {
+                        name,
+                        email,
+                      });
+                      await updateUser({
+                        name: profile.name,
+                        email: profile.email || null,
+                        login:
+                          user?.login && String(user.login).includes('@') && profile.email
+                            ? profile.email
+                            : user?.login,
+                      });
+                      setContact((prev) => ({
+                        ...prev,
+                        name: profile.name || prev.name,
+                        email: profile.email || prev.email,
+                        phone: profile.phone || prev.phone,
+                      }));
+                      setEditProfileVisible(false);
+                      setPhoneToast(t('account.profileSaved'));
+                      hapticSuccess();
+                    } catch (err) {
+                      const message = getUserFacingError(err, t('errors.updateProfile'), t);
+                      if (message) setEditProfileError(message);
+                    } finally {
+                      setIsSavingProfile(false);
+                    }
+                  })();
+                }}
+                loading={isSavingProfile}
+                disabled={isSavingProfile}>
+                {t('account.saveProfile')}
+              </Button>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+              <Text
+                style={[
+                  styles.themeSubtitle,
+                  { color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13), marginBottom: 16 },
+                ]}>
+                {t('account.editProfileHint')}
+              </Text>
+
+              <Text style={[styles.label, { color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13) }]}>
+                {t('account.myName')}
+              </Text>
+              <TextInput
+                mode="outlined"
+                dense
+                value={editName}
+                onChangeText={setEditName}
+                style={{ marginBottom: 12 }}
+                contentStyle={
+                  language === 'my' ? paperTextInputContentStyle(language, fs) : textInputContentStyle
+                }
+                {...inputCaretProps(isDark)}
+              />
+
+              <Text style={[styles.label, { color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13) }]}>
+                {t('account.phone')}
+              </Text>
+              <TextInput
+                mode="outlined"
+                dense
+                value={
+                  user?.phone ||
+                  (user?.login && !String(user.login).includes('@') ? String(user.login) : '') ||
+                  ''
+                }
+                editable={false}
+                style={{ marginBottom: 12, opacity: 0.7 }}
+                contentStyle={
+                  language === 'my' ? paperTextInputContentStyle(language, fs) : textInputContentStyle
+                }
+              />
+
+              <Text style={[styles.label, { color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13) }]}>
+                {t('account.email')}
+              </Text>
+              <TextInput
+                mode="outlined"
+                dense
+                autoCapitalize="none"
+                keyboardType="email-address"
+                value={editEmail}
+                onChangeText={setEditEmail}
+                style={{ marginBottom: 8 }}
+                contentStyle={
+                  language === 'my' ? paperTextInputContentStyle(language, fs) : textInputContentStyle
+                }
+                {...inputCaretProps(isDark)}
+              />
+
+              {editProfileError ? <HelperText type="error">{editProfileError}</HelperText> : null}
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
+
+      <Modal
         visible={phoneActionsVisible}
         transparent
         animationType="fade"
@@ -1073,6 +1248,19 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
+  },
+  profileHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  editProfileHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 4,
+    minHeight: 52,
   },
   infoRow: {
     marginBottom: 16,

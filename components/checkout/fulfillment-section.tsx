@@ -20,11 +20,7 @@ import {
 import { getDeliveryAddresses, getMainAddress } from '@/types/address';
 import type { FulfillmentMethod } from '@/types/pickup-point';
 import { formatPrice } from '@/types/product';
-import {
-  isLiquidUiEnabled,
-  liquidGlassBorder,
-  liquidGlassFill,
-} from '@/utils/liquid-ui';
+import { isLiquidUiEnabled, liquidGlassBorder } from '@/utils/liquid-ui';
 
 export type FulfillmentCheckoutHandle = {
   resolveSelection: () => Promise<
@@ -54,67 +50,66 @@ type FulfillmentCheckoutSectionProps = {
   onAvailabilityChange?: (availability: FulfillmentAvailability) => void;
 };
 
-function MethodSegment({
+
+/**
+ * Marketplace-style resolution:
+ * 1) Buyer chip choice wins when still available
+ * 2) Keep current method if still valid (no pickup→delivery snap on township hydrate)
+ * 3) Else first-time default: delivery → express → pickup
+ */
+function resolveMethod(opts: {
+  canPickup: boolean;
+  canDelivery: boolean;
+  canExpress: boolean;
+  preferred?: FulfillmentMethod | null;
+  current?: FulfillmentMethod | null;
+}): FulfillmentMethod | null {
+  const { canPickup, canDelivery, canExpress, preferred, current } = opts;
+  if (preferred === 'delivery' && canDelivery) return 'delivery';
+  if (preferred === 'express' && canExpress) return 'express';
+  if (preferred === 'pickup' && canPickup) return 'pickup';
+  if (current === 'delivery' && canDelivery) return 'delivery';
+  if (current === 'express' && canExpress) return 'express';
+  if (current === 'pickup' && canPickup) return 'pickup';
+  if (canDelivery) return 'delivery';
+  if (canExpress) return 'express';
+  if (canPickup) return 'pickup';
+  return null;
+}
+
+function MethodChip({
   label,
   selected,
   onPress,
   colors,
-  fontSize,
-  liquid,
-  idleFill,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   colors: ReturnType<typeof useAppColors>;
-  fontSize: number;
-  liquid: boolean;
-  idleFill: string;
 }) {
-  const selectedBg = liquid ? colors.primaryContainer : colors.primary;
-  const selectedFg = liquid ? colors.onPrimaryContainer : colors.onPrimary;
-
   return (
     <Pressable
       onPress={onPress}
       style={[
-        styles.segment,
+        styles.chip,
         {
-          backgroundColor: selected ? selectedBg : idleFill,
+          borderColor: selected ? colors.primary : colors.border,
+          backgroundColor: selected ? colors.primaryMuted : colors.card,
         },
       ]}
       accessibilityRole="button"
       accessibilityState={{ selected }}>
       <Text
         style={[
-          styles.segmentLabel,
-          {
-            color: selected ? selectedFg : colors.textMuted,
-            fontSize,
-            fontWeight: selected ? '700' : '600',
-          },
+          styles.chipLabel,
+          { color: selected ? colors.primaryDark : colors.text },
         ]}
-        numberOfLines={2}>
+        numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
   );
-}
-
-function pickPreferredMethod(opts: {
-  canPickup: boolean;
-  canDelivery: boolean;
-  canExpress: boolean;
-  preferred?: FulfillmentMethod | null;
-}): FulfillmentMethod | null {
-  const { canPickup, canDelivery, canExpress, preferred } = opts;
-  if (preferred === 'delivery' && canDelivery) return 'delivery';
-  if (preferred === 'express' && canExpress) return 'express';
-  if (preferred === 'pickup' && canPickup) return 'pickup';
-  if (canDelivery) return 'delivery';
-  if (canExpress) return 'express';
-  if (canPickup) return 'pickup';
-  return null;
 }
 
 export const FulfillmentCheckoutSection = forwardRef<
@@ -137,24 +132,25 @@ export const FulfillmentCheckoutSection = forwardRef<
   const { rs } = useResponsive();
   const { t, fs, lh } = useLanguage();
   const liquid = isLiquidUiEnabled();
-  const trackBorder = liquid ? liquidGlassBorder(isDark) : colors.border;
-  const idleFill = liquid ? liquidGlassFill(isDark) : 'transparent';
   const cardBorder = liquid ? liquidGlassBorder(isDark) : colors.border;
 
   const addressRef = useRef<AddressCheckoutHandle>(null);
-  const [method, setMethod] = useState<FulfillmentMethod | null>('delivery');
+  /** null until options resolve — avoids Delivery selected before it is available. */
+  const [method, setMethod] = useState<FulfillmentMethod | null>(null);
+  const methodRef = useRef<FulfillmentMethod | null>(null);
   const buyerChoiceRef = useRef<FulfillmentMethod | null>(null);
   /** Silent contact address for pickup orders (buyer phone / profile). */
   const selectedContactIdRef = useRef<string | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [townshipId, setTownshipId] = useState<string | null>(null);
+  const [townshipSeeded, setTownshipSeeded] = useState(false);
   const [isLoadingPickup, setIsLoadingPickup] = useState(true);
   const [isLoadingOptions, setIsLoadingOptions] = useState(true);
   const [pickupError, setPickupError] = useState('');
   const [pickupShopName, setPickupShopName] = useState('');
   const [pickupShopLocation, setPickupShopLocation] = useState('');
   const [pickupShopTownship, setPickupShopTownship] = useState('');
-  const [canPickup, setCanPickup] = useState(true);
+  const [canPickup, setCanPickup] = useState(false);
   const [canDelivery, setCanDelivery] = useState(false);
   const [canExpress, setCanExpress] = useState(false);
   /** Shop-level toggles (before township quote). */
@@ -163,11 +159,16 @@ export const FulfillmentCheckoutSection = forwardRef<
   const [deliveryFeeKs, setDeliveryFeeKs] = useState<number | null>(null);
   const [expressFeeKs, setExpressFeeKs] = useState<number | null>(null);
   const [shopPhone, setShopPhone] = useState('');
+  const shopPhoneRef = useRef('');
+  shopPhoneRef.current = shopPhone;
   const [optionsReady, setOptionsReady] = useState(false);
+  const optionsReadyRef = useRef(false);
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
   const onAvailabilityChangeRef = useRef(onAvailabilityChange);
   onAvailabilityChangeRef.current = onAvailabilityChange;
+  const onFulfillmentChangeRef = useRef(onFulfillmentChange);
+  onFulfillmentChangeRef.current = onFulfillmentChange;
 
   const emitAvailability = useCallback(
     (next: {
@@ -198,14 +199,30 @@ export const FulfillmentCheckoutSection = forwardRef<
     [],
   );
 
-  const setFulfillment = useCallback(
-    (next: FulfillmentMethod) => {
-      buyerChoiceRef.current = next;
-      setMethod(next);
-      onFulfillmentChange(next);
-    },
-    [onFulfillmentChange],
-  );
+  const setFulfillment = useCallback((next: FulfillmentMethod) => {
+    buyerChoiceRef.current = next;
+    methodRef.current = next;
+    setMethod(next);
+    onFulfillmentChangeRef.current(next);
+  }, []);
+
+  /** New shop → clear stale method chips so Delivery/Pickup do not flicker. */
+  useEffect(() => {
+    buyerChoiceRef.current = null;
+    methodRef.current = null;
+    setMethod(null);
+    setOptionsReady(false);
+    optionsReadyRef.current = false;
+    setIsLoadingOptions(true);
+    setCanPickup(false);
+    setCanDelivery(false);
+    setCanExpress(false);
+    setShopDeliveryOn(false);
+    setShopExpressOn(false);
+    setDeliveryFeeKs(null);
+    setExpressFeeKs(null);
+    /** Keep buyer township — only shop delivery options change. */
+  }, [shopId]);
 
   const loadPickupLocation = useCallback(async () => {
     if (!shopId) {
@@ -287,7 +304,7 @@ export const FulfillmentCheckoutSection = forwardRef<
     void loadContactAddresses();
   }, [loadContactAddresses, loadPickupLocation]);
 
-  /** Seed township from the buyer's default address so Delivery/Express can unlock. */
+  /** Seed township before quoting — avoids pickup→delivery snap when address loads late. */
   useEffect(() => {
     let cancelled = false;
     async function seedTownship() {
@@ -295,13 +312,17 @@ export const FulfillmentCheckoutSection = forwardRef<
         const list = getDeliveryAddresses(await fetchAddresses(token));
         const main = getMainAddress(list);
         const preferred = list.find((a) => a.isDefault) || main || list[0] || null;
-        if (cancelled || !preferred) return;
-        setSelectedAddressId(String(preferred.id));
-        const zip = preferred.zip ? String(preferred.zip) : null;
-        setTownshipId(zip);
-        onAddressSelectionChange?.(String(preferred.id));
+        if (cancelled) return;
+        if (preferred) {
+          setSelectedAddressId(String(preferred.id));
+          const zip = preferred.zip ? String(preferred.zip) : null;
+          setTownshipId(zip);
+          onAddressSelectionChange?.(String(preferred.id));
+        }
       } catch {
         // Address load failures surface elsewhere.
+      } finally {
+        if (!cancelled) setTownshipSeeded(true);
       }
     }
     void seedTownship();
@@ -336,24 +357,14 @@ export const FulfillmentCheckoutSection = forwardRef<
     let cancelled = false;
 
     async function loadOptions() {
-      if (!shopId) {
-        setCanPickup(false);
-        setCanDelivery(false);
-        setCanExpress(false);
-        setIsLoadingOptions(false);
-        emitAvailability({
-          canPickup: false,
-          canDelivery: false,
-          canExpress: false,
-          method: null,
-          deliveryFeeKs: null,
-          expressFeeKs: null,
-          shopPhone,
-        });
+      if (!shopId || !townshipSeeded) {
         return;
       }
 
-      setIsLoadingOptions(true);
+      /** Marketplace never blanks chips while re-quoting — only first load shows spinner. */
+      const initialLoad = !optionsReadyRef.current;
+      if (initialLoad) setIsLoadingOptions(true);
+
       try {
         const allShopIds = [
           shopId,
@@ -396,16 +407,19 @@ export const FulfillmentCheckoutSection = forwardRef<
         setDeliveryFeeKs(nextDeliveryFee);
         setExpressFeeKs(nextExpressFee);
         setOptionsReady(true);
+        optionsReadyRef.current = true;
 
-        const nextMethod = pickPreferredMethod({
+        const nextMethod = resolveMethod({
           canPickup: nextCanPickup,
           canDelivery: nextCanDelivery,
           canExpress: nextCanExpress,
           preferred: buyerChoiceRef.current,
+          current: methodRef.current,
         });
-        setMethod(nextMethod);
-        if (nextMethod) {
-          onFulfillmentChange(nextMethod);
+        if (nextMethod !== methodRef.current) {
+          methodRef.current = nextMethod;
+          setMethod(nextMethod);
+          if (nextMethod) onFulfillmentChangeRef.current(nextMethod);
         }
 
         const nextClosed =
@@ -419,7 +433,7 @@ export const FulfillmentCheckoutSection = forwardRef<
           method: nextMethod,
           deliveryFeeKs: nextDeliveryFee,
           expressFeeKs: nextExpressFee,
-          shopPhone,
+          shopPhone: shopPhoneRef.current,
           closed: nextClosed,
         });
       } catch (err) {
@@ -432,6 +446,8 @@ export const FulfillmentCheckoutSection = forwardRef<
         setShopDeliveryOn(false);
         setShopExpressOn(false);
         setOptionsReady(true);
+        optionsReadyRef.current = true;
+        methodRef.current = null;
         setMethod(null);
         emitAvailability({
           canPickup: false,
@@ -440,7 +456,7 @@ export const FulfillmentCheckoutSection = forwardRef<
           method: null,
           deliveryFeeKs: null,
           expressFeeKs: null,
-          shopPhone,
+          shopPhone: shopPhoneRef.current,
           closed: true,
         });
       } finally {
@@ -452,7 +468,9 @@ export const FulfillmentCheckoutSection = forwardRef<
     return () => {
       cancelled = true;
     };
-  }, [emitAvailability, extraShopIds, onFulfillmentChange, shopId, shopPhone, t, townshipId]);
+    // optionsReady intentionally omitted — read via ref so re-quotes do not blank UI
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emitAvailability, extraShopIds, shopId, t, townshipId, townshipSeeded]);
 
   useImperativeHandle(
     ref,
@@ -495,7 +513,6 @@ export const FulfillmentCheckoutSection = forwardRef<
     .filter(Boolean)
     .join(', ');
 
-  const segmentFontSize = fs(rs(14)) ?? rs(14);
   const chipCount = Number(canPickup) + Number(canDelivery) + Number(canExpress);
   const shopFullyOff = !canPickup && !shopDeliveryOn && !shopExpressOn;
   const locationClosed = Boolean(townshipId) && chipCount === 0;
@@ -508,13 +525,15 @@ export const FulfillmentCheckoutSection = forwardRef<
     !canDelivery &&
     !canExpress &&
     (shopDeliveryOn || shopExpressOn);
-  const showSegments = !isLoadingOptions && !closed && chipCount >= 2;
+  /** Marketplace: chips only when buyer can choose (2+ methods). */
+  const showFulfillChips = optionsReady && !closed && chipCount >= 2;
   const activeFee =
     method === 'express' ? expressFeeKs : method === 'delivery' ? deliveryFeeKs : 0;
   const showAddressPanel =
     !closed &&
-    !isLoadingOptions &&
+    optionsReady &&
     (method === 'delivery' || method === 'express' || needsAddressToUnlock);
+  const showPickupPanel = !closed && optionsReady && method === 'pickup';
 
   useEffect(() => {
     if (!optionsReady) return;
@@ -599,150 +618,116 @@ export const FulfillmentCheckoutSection = forwardRef<
         </LiquidSurface>
       ) : null}
 
-      {showSegments ? (
-        <LiquidSurface
-          style={[styles.segmentTrack, { borderColor: trackBorder }]}
-          backgroundColor={colors.inputBg}
-          glassStyle="regular"
-          interactive
-          cornerRadius={14}>
+      {/* Marketplace-style chips — stable row, no remounting segment track */}
+      {showFulfillChips ? (
+        <View style={styles.chipRow}>
           {canDelivery ? (
-            <MethodSegment
+            <MethodChip
               label={t('fulfillment.delivery')}
               selected={method === 'delivery'}
               onPress={() => setFulfillment('delivery')}
               colors={colors}
-              fontSize={segmentFontSize}
-              liquid={liquid}
-              idleFill={idleFill}
             />
           ) : null}
           {canExpress ? (
-            <MethodSegment
+            <MethodChip
               label={t('fulfillment.express')}
               selected={method === 'express'}
               onPress={() => setFulfillment('express')}
               colors={colors}
-              fontSize={segmentFontSize}
-              liquid={liquid}
-              idleFill={idleFill}
             />
           ) : null}
           {canPickup ? (
-            <MethodSegment
+            <MethodChip
               label={t('fulfillment.selfPickup')}
               selected={method === 'pickup'}
               onPress={() => setFulfillment('pickup')}
               colors={colors}
-              fontSize={segmentFontSize}
-              liquid={liquid}
-              idleFill={idleFill}
             />
           ) : null}
-        </LiquidSurface>
+        </View>
       ) : null}
 
-      {!closed && !isLoadingOptions && method === 'pickup' ? (
-        <LiquidSurface
-          style={[styles.card, { borderColor: cardBorder }]}
-          backgroundColor={colors.card}
-          glassStyle="regular"
-          interactive
-          cornerRadius={16}>
-          <View>
-            <Text
-              style={[
-                styles.hintLabel,
-                { color: colors.textMuted, fontSize: fs(rs(12)), lineHeight: lh(12) },
-              ]}>
-              {t('fulfillment.pickupAtShop')}
-            </Text>
-
-            {isLoadingPickup ? (
-              <View style={styles.loadingRow}>
-                <ActivityIndicator color={colors.primary} />
-                <Text style={{ color: colors.textMuted, marginLeft: 10, lineHeight: lh(14) }}>
-                  {t('fulfillment.loadingPickup')}
+      {showPickupPanel ? (
+        <View style={styles.pickupBlock}>
+          <Text
+            style={{
+              color: colors.text,
+              fontSize: fs(rs(15)),
+              lineHeight: lh(15),
+              fontWeight: '700',
+            }}>
+            {t('fulfillment.pickupAtShop')}
+          </Text>
+          <Text
+            style={{
+              color: colors.textMuted,
+              fontSize: fs(rs(13)),
+              lineHeight: lh(13),
+              marginTop: 4,
+            }}>
+            {t('fulfillment.pickupPayCash')}
+          </Text>
+          {pickupError ? <HelperText type="info">{pickupError}</HelperText> : null}
+          {pickupShopName || pickupAddressLine ? (
+            <View style={{ marginTop: 10 }}>
+              {pickupShopName ? (
+                <Text
+                  style={{
+                    color: colors.text,
+                    fontSize: fs(rs(14)),
+                    lineHeight: lh(14),
+                    fontWeight: '600',
+                  }}>
+                  {pickupShopName}
                 </Text>
-              </View>
-            ) : (
-              <>
-                {pickupError ? <HelperText type="info">{pickupError}</HelperText> : null}
-
-                <View
-                  style={[
-                    styles.selectedCard,
-                    {
-                      backgroundColor: colors.primaryMuted,
-                      borderColor: colors.primary,
-                    },
-                  ]}>
-                  <Text style={[styles.selectedBadge, { color: colors.primary, lineHeight: lh(12) }]}>
-                    {t('fulfillment.pickupMerchantLocation')}
-                  </Text>
-                  <Text
-                    style={{
-                      color: colors.text,
-                      fontSize: fs(rs(16)),
-                      lineHeight: lh(16),
-                      fontWeight: '600',
-                    }}>
-                    {pickupShopName || t('fulfillment.selfPickup')}
-                  </Text>
-                  {pickupAddressLine ? (
-                    <Text
-                      style={{
-                        color: colors.textMuted,
-                        fontSize: fs(rs(13)),
-                        lineHeight: lh(13),
-                        marginTop: 4,
-                      }}>
-                      {pickupAddressLine}
-                    </Text>
-                  ) : (
-                    <Text
-                      style={{
-                        color: colors.textMuted,
-                        fontSize: fs(rs(13)),
-                        lineHeight: lh(13),
-                        marginTop: 4,
-                      }}>
-                      {t('fulfillment.noPickupHint')}
-                    </Text>
-                  )}
-                  {shopPhone ? (
-                    <Pressable
-                      onPress={() => {
-                        void Linking.openURL(`tel:${shopPhone.replace(/[^\d+]/g, '')}`);
-                      }}
-                      accessibilityRole="link"
-                      style={{ marginTop: 8 }}>
-                      <Text
-                        style={{
-                          color: colors.primary,
-                          fontSize: fs(rs(13)),
-                          lineHeight: lh(13),
-                          fontWeight: '600',
-                        }}>
-                        {t('fulfillment.closedCheckoutCall', { phone: shopPhone })}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-
+              ) : null}
+              {pickupAddressLine ? (
                 <Text
                   style={{
                     color: colors.textMuted,
-                    fontSize: fs(rs(12)),
-                    lineHeight: lh(12),
-                    marginTop: 10,
+                    fontSize: fs(rs(13)),
+                    lineHeight: lh(13),
+                    marginTop: 2,
                   }}>
-                  {t('fulfillment.pickupPayCash')}
+                  {pickupAddressLine}
                 </Text>
-              </>
-            )}
-          </View>
-        </LiquidSurface>
+              ) : null}
+              {shopPhone ? (
+                <Pressable
+                  onPress={() => {
+                    void Linking.openURL(`tel:${shopPhone.replace(/[^\d+]/g, '')}`);
+                  }}
+                  accessibilityRole="link"
+                  style={{ marginTop: 6 }}>
+                  <Text
+                    style={{
+                      color: colors.primary,
+                      fontSize: fs(rs(13)),
+                      lineHeight: lh(13),
+                      fontWeight: '600',
+                    }}>
+                    {t('fulfillment.closedCheckoutCall', { phone: shopPhone })}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : isLoadingPickup ? (
+            <View style={[styles.loadingRow, { marginTop: 8 }]}>
+              <ActivityIndicator color={colors.primary} />
+            </View>
+          ) : (
+            <Text
+              style={{
+                color: colors.textMuted,
+                fontSize: fs(rs(12)),
+                lineHeight: lh(12),
+                marginTop: 8,
+              }}>
+              {t('fulfillment.noPickupHint')}
+            </Text>
+          )}
+        </View>
       ) : null}
 
       {showAddressPanel ? (
@@ -805,26 +790,28 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingVertical: 2,
   },
-  segmentTrack: {
+  chipRow: {
     flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 4,
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 14,
-    gap: 4,
   },
-  segment: {
-    flex: 1,
-    minWidth: 0,
-    borderRadius: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
+  chip: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    minWidth: 96,
     alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
   },
-  segmentLabel: {
-    textAlign: 'center',
-    paddingVertical: 2,
+  chipLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  pickupBlock: {
+    marginBottom: 16,
   },
   card: {
     borderWidth: 1,

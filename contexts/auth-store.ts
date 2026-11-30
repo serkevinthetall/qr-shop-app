@@ -33,6 +33,8 @@ export type AuthContextValue = {
   signIn: (login: string, password: string) => Promise<string>;
   /** Marketplace-style one-time identity + password → Platform buyer account. */
   signUp: (input: BuyerRegisterInput) => Promise<string>;
+  /** Merge fields into the persisted session user (after profile edit). */
+  updateUser: (patch: Partial<Pick<User, 'name' | 'email' | 'phone' | 'login'>>) => Promise<void>;
   signOut: () => Promise<void>;
 };
 

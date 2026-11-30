@@ -120,7 +120,7 @@ export function AddressFormModal({
       return;
     }
 
-    if (!form.selectedTownship) {
+    if (!form.selectedTownship?.id) {
       setTownshipError(t('addressForm.townshipError'));
       setFormError(t('addressForm.townshipError'));
       return;
@@ -144,7 +144,7 @@ export function AddressFormModal({
         name: form.name,
         phone: form.phone,
         street: form.street,
-        street2: form.street2,
+        street2: '',
         city: form.selectedTownship.name,
         zip: form.selectedTownship.zip,
         townshipId: form.selectedTownship.id,

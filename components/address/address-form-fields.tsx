@@ -101,31 +101,6 @@ export function AddressFormFields({
           {phoneError ? <HelperText type="error">{phoneError}</HelperText> : null}
         </View>
       ) : null}
-      <View style={styles.field}>
-        {renderLabel(t('addressForm.street'))}
-        <TextInput
-          value={values.street}
-          onChangeText={(street) => update({ street })}
-          mode="outlined"
-          dense
-          style={styles.input}
-          contentStyle={inputContentStyle}
-          {...inputCaretProps(isDark)}
-        />
-      </View>
-      <View style={styles.field}>
-        {renderLabel(t('addressForm.apartment'))}
-        <TextInput
-          value={values.street2}
-          onChangeText={(street2) => update({ street2 })}
-          mode="outlined"
-          dense
-          style={styles.input}
-          contentStyle={inputContentStyle}
-          {...inputCaretProps(isDark)}
-        />
-      </View>
-
       <TownshipPicker
         token={token}
         value={values.townshipQuery}
@@ -139,11 +114,25 @@ export function AddressFormFields({
         onSelect={(township) =>
           update({
             townshipQuery: township.name,
-            selectedTownship: township,
+            selectedTownship: township?.id ? township : null,
           })
         }
         error={townshipError}
       />
+
+      <View style={styles.field}>
+        {renderLabel(t('addressForm.street'))}
+        <TextInput
+          value={values.street}
+          onChangeText={(street) => update({ street })}
+          mode="outlined"
+          dense
+          placeholder={t('addressForm.streetPlaceholder')}
+          style={styles.input}
+          contentStyle={inputContentStyle}
+          {...inputCaretProps(isDark)}
+        />
+      </View>
 
       {formError ? <HelperText type="error">{formError}</HelperText> : null}
 

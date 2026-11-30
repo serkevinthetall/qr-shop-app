@@ -846,18 +846,7 @@ export default function ProductsScreen() {
             )
           }
           renderItem={({ item }) => {
-            const handleCartFeedback = (
-              product: Product,
-              meta?: { switchedShop?: boolean },
-            ) => {
-              if (meta?.switchedShop) {
-                setSnackbar(
-                  t('cart.switchedShop', {
-                    shop: product.shopName || product.name,
-                  }),
-                );
-                return;
-              }
+            const handleCartFeedback = (product: Product) => {
               setSnackbar(t('products.addedToCart', { name: product.name }));
             };
 
