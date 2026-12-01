@@ -44,11 +44,15 @@ function describeNotification(item: AppNotification, language: Language) {
     };
   }
 
+  // Membership coupon push path is retired — never invent coupon copy for unknowns.
+  const title = item.title?.trim();
+  const body = item.body?.trim();
+  if (!title && !body) {
+    return null;
+  }
   return {
-    title: translate(language, 'notifications.newCouponTitle'),
-    body: translate(language, 'notifications.newCouponBody', {
-      code: item.coupon_code || '',
-    }),
+    title: title || translate(language, 'notifications.title'),
+    body: body || '',
   };
 }
 
@@ -145,11 +149,20 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           let shouldRefreshCatalog = false;
 
           for (const item of newItems) {
+            // Legacy membership coupons — do not alert (Odoo/Vercel path retired).
+            if (item.type === 'coupon') {
+              continue;
+            }
+
             if (item.type === 'product') {
               shouldRefreshCatalog = true;
             }
 
-            const { title, body } = describeNotification(item, languageRef.current);
+            const described = describeNotification(item, languageRef.current);
+            if (!described) {
+              continue;
+            }
+            const { title, body } = described;
             const data =
               item.type === 'product'
                 ? { id: item.id, type: 'product', productId: item.product_id }
@@ -168,7 +181,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
                         kind: 'order',
                         orderId: item.order_id,
                       }
-                    : { id: item.id, type: 'coupon', couponCode: item.coupon_code };
+                    : { id: item.id, type: item.type || 'notice' };
 
             presentLocalNotification(title, body, data).catch(() => {});
           }
