@@ -1,5 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useRouter, type Href } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,13 +19,20 @@ export default function WishlistScreen() {
   const colors = useAppColors();
   const { t, fs, lh } = useLanguage();
   const { items, count, hasItems, clear } = useWishlist();
-  const { horizontalPadding, contentMaxWidth, gridGap, width, isWebsiteLayout } =
+  const { horizontalPadding, contentMaxWidth, gridGap, gridColumns, width } =
     useResponsive();
+  /** Actual grid row width after padding / max-width — drives card size on resize. */
+  const [gridWidth, setGridWidth] = useState(0);
 
-  const cols = isWebsiteLayout ? 3 : 2;
-  const usable =
-    (isWebsiteLayout ? Math.min(width, contentMaxWidth) : width) - horizontalPadding * 2;
-  const cardWidth = Math.floor((usable - gridGap * (cols - 1)) / cols);
+  const cols = Math.max(1, gridColumns);
+  const cardWidth = useMemo(() => {
+    if (gridWidth > 0) {
+      return Math.floor((gridWidth - gridGap * (cols - 1)) / cols);
+    }
+    // Fallback before first layout (same formula as Home).
+    const usable = Math.min(width, contentMaxWidth) - horizontalPadding * 2;
+    return Math.max(1, Math.floor((usable - gridGap * (cols - 1)) / cols));
+  }, [gridWidth, gridGap, cols, width, contentMaxWidth, horizontalPadding]);
 
   const openDetail = (item: Product) => {
     rememberProductPreview(item);
@@ -87,9 +95,15 @@ export default function WishlistScreen() {
               </Text>
             </Pressable>
           </View>
-          <View style={[styles.grid, { gap: gridGap }]}>
+          <View
+            key={`wish-grid-${cols}`}
+            style={[styles.grid, { gap: gridGap }]}
+            onLayout={(event) => {
+              const next = Math.round(event.nativeEvent.layout.width);
+              if (next > 0 && next !== gridWidth) setGridWidth(next);
+            }}>
             {items.map((item) => (
-              <View key={item.id} style={{ width: cardWidth }}>
+              <View key={item.id} style={{ width: cardWidth, maxWidth: '100%' }}>
                 <ProductCard
                   product={item}
                   width={cardWidth}
@@ -118,5 +132,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'stretch',
+  },
 });
