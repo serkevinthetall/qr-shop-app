@@ -1,3 +1,4 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
@@ -234,9 +235,11 @@ export function TownshipPicker({
             numberOfLines={1}>
             {stateKey ? stateLabel(stateKey) : t('township.selectState')}
           </Text>
-          <Text style={[styles.chevron, { color: colors.textMuted }]}>
-            {stateOpen ? '▴' : '▾'}
-          </Text>
+          <MaterialIcons
+            name={stateOpen ? 'arrow-drop-up' : 'arrow-drop-down'}
+            size={rs(24)}
+            color={colors.textMuted}
+          />
         </Pressable>
 
         {stateOpen ? (
@@ -327,7 +330,7 @@ export function TownshipPicker({
                   {selectedTownship!.zip ? ` · ${selectedTownship!.zip}` : ''}
                 </Text>
               </View>
-              <Text style={[styles.chevron, { color: colors.textMuted }]}>▾</Text>
+              <MaterialIcons name="arrow-drop-down" size={rs(24)} color={colors.textMuted} />
             </Pressable>
           ) : (
             <View style={styles.block}>
@@ -371,9 +374,11 @@ export function TownshipPicker({
                     setStateOpen(false);
                   }}
                   style={styles.chevronBtn}>
-                  <Text style={[styles.chevron, { color: colors.textMuted }]}>
-                    {townshipOpen ? '▴' : '▾'}
-                  </Text>
+                  <MaterialIcons
+                    name={townshipOpen ? 'arrow-drop-up' : 'arrow-drop-down'}
+                    size={rs(24)}
+                    color={colors.textMuted}
+                  />
                 </Pressable>
               </View>
 
@@ -492,10 +497,6 @@ const styles = StyleSheet.create({
   selectValue: {
     flex: 1,
     fontWeight: '600',
-  },
-  chevron: {
-    fontSize: 12,
-    lineHeight: 16,
   },
   chevronBtn: {
     height: 36,

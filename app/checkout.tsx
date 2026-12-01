@@ -37,6 +37,11 @@ import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useResponsive } from '@/hooks/use-responsive';
 import { fetchAddresses } from '@/services/address-api';
 import { getUserFacingError } from '@/services/auth-error';
+import {
+    findCartStockShortage,
+    refreshCheckoutStockShortage,
+    type StockShortage,
+} from '@/services/checkout-stock';
 import { checkoutOrder } from '@/services/order-api';
 import {
     fetchShopPayments,
@@ -255,6 +260,31 @@ export default function CheckoutScreen() {
   const walletSelected = isWalletPayment(paymentMethod);
   const walletQrUri = resolvePaymentMediaUrl(selectedPayment?.qrUrl);
 
+  const cartStockShortage = useMemo(
+    () => findCartStockShortage(checkoutItems),
+    [checkoutItems],
+  );
+
+  const formatStockError = useCallback(
+    (shortage: StockShortage) =>
+      t('checkout.errorNotEnoughStock', {
+        name: shortage.name,
+        available: shortage.available,
+      }),
+    [t],
+  );
+
+  useEffect(() => {
+    if (cartStockShortage) {
+      setError(formatStockError(cartStockShortage));
+      setSlipLocalUri(null);
+      return;
+    }
+    setError((prev) =>
+      /not enough stock|စတော့ မလုံလောက်/i.test(prev) ? '' : prev,
+    );
+  }, [cartStockShortage, formatStockError]);
+
   const today = useMemo(() => new Date(), []);
 
   const scrollNotesIntoView = useCallback(() => {
@@ -283,6 +313,15 @@ export default function CheckoutScreen() {
   }, []);
 
   const pickSlip = async () => {
+    /** Never encourage KPay slip upload when this shop already cannot fulfill. */
+    const liveShortage = await refreshCheckoutStockShortage(checkoutItems, token);
+    const shortage = liveShortage || cartStockShortage;
+    if (shortage) {
+      setError(formatStockError(shortage));
+      setSlipLocalUri(null);
+      return;
+    }
+
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (!permission.granted) {
@@ -316,11 +355,6 @@ export default function CheckoutScreen() {
       return;
     }
 
-    if (walletSelected && !slipLocalUri) {
-      setError(t('checkout.errorUploadScreenshot'));
-      return;
-    }
-
     if (fulfillmentClosed) {
       setError(t('fulfillment.closedCheckout'));
       return;
@@ -330,6 +364,20 @@ export default function CheckoutScreen() {
     setIsSubmitting(true);
 
     try {
+      /** Stock first — never upload a KPay slip for an order that will be declined. */
+      const liveShortage = await refreshCheckoutStockShortage(checkoutItems, token);
+      const shortage = liveShortage || findCartStockShortage(checkoutItems);
+      if (shortage) {
+        setSlipLocalUri(null);
+        setError(formatStockError(shortage));
+        return;
+      }
+
+      if (walletSelected && !slipLocalUri) {
+        setError(t('checkout.errorUploadScreenshot'));
+        return;
+      }
+
       const selection = await fulfillmentRef.current?.resolveSelection();
 
       if (!selection) {
@@ -383,8 +431,30 @@ export default function CheckoutScreen() {
       setPromptStoreRating(canAskRating);
       setShowSuccessModal(true);
     } catch (err) {
-      const message = getUserFacingError(err, t('errors.checkoutFailed'), t);
-      if (message) setError(message);
+      const raw = err instanceof Error ? err.message.trim() : '';
+      const withAvail = raw.match(
+        /^Not enough stock for (.+?)\.\s*You can order up to (\d+)\.?$/i,
+      );
+      const bare = !withAvail ? raw.match(/^Not enough stock for (.+)$/i) : null;
+      if (withAvail || bare) {
+        const name = (withAvail?.[1] || bare?.[1] || '').trim();
+        let available =
+          withAvail?.[2] != null ? Number(withAvail[2]) : undefined;
+        if (available == null) {
+          const hit = checkoutItems.find((i) => i.product.name === name);
+          if (hit?.product.stock != null) {
+            available = Math.max(0, Math.floor(Number(hit.product.stock) || 0));
+          }
+        }
+        setError(
+          available != null
+            ? t('checkout.errorNotEnoughStock', { name, available })
+            : t('checkout.errorNotEnoughStockName', { name }),
+        );
+      } else {
+        const message = getUserFacingError(err, t('errors.checkoutFailed'), t);
+        if (message) setError(message);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -603,7 +673,7 @@ export default function CheckoutScreen() {
               : t('checkout.payOnReceive')}
           </Text>
 
-          {walletSelected ? (
+          {walletSelected && !cartStockShortage ? (
             <View style={styles.walletBlock}>
               {walletQrUri ? (
                 <Image source={{ uri: walletQrUri }} style={styles.walletQr} resizeMode="contain" />
@@ -707,7 +777,11 @@ export default function CheckoutScreen() {
           onPress={handleCheckout}
           loading={isSubmitting}
           disabled={
-            isSubmitting || fulfillmentClosed || !checkoutShopId || !fulfillmentMethod
+            isSubmitting ||
+            fulfillmentClosed ||
+            !checkoutShopId ||
+            !fulfillmentMethod ||
+            Boolean(cartStockShortage)
           }
           contentStyle={styles.submitButton}>
           {t('checkout.placeOrder')}

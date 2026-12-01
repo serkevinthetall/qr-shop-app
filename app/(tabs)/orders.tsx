@@ -53,8 +53,15 @@ const STATUS_FILTERS: { key: StatusFilter; labelKey: string }[] = [
 ];
 
 const STATUS_GROUPS: Record<Exclude<StatusFilter, 'all'>, DeliveryStatus[]> = {
-  pending: ['pending'],
-  in_progress: ['preparing', 'partial', 'delivered'],
+  pending: ['request', 'pending'],
+  in_progress: [
+    'approved',
+    'ready_pickup',
+    'out_for_delivery',
+    'preparing',
+    'partial',
+    'delivered',
+  ],
   completed: ['completed'],
   cancelled: ['cancelled'],
 };
@@ -98,14 +105,18 @@ const CARD_GAP = 40;
 function getStatusBadgeColors(status: DeliveryStatus, colors: AppColors) {
   switch (status) {
     case 'completed':
-    case 'delivered':
       return { bg: colors.successBg, text: colors.success, border: colors.success };
     case 'cancelled':
       return { bg: colors.dangerBg, text: colors.danger, border: colors.danger };
+    case 'ready_pickup':
+    case 'out_for_delivery':
+    case 'delivered':
+      return { bg: colors.primaryMuted, text: colors.primary, border: colors.primary };
+    case 'approved':
+    case 'preparing':
     case 'partial':
       return { bg: colors.primaryMuted, text: colors.primary, border: colors.primary };
-    case 'preparing':
-      return { bg: colors.primaryMuted, text: colors.primary, border: colors.primary };
+    case 'request':
     case 'pending':
     default:
       return { bg: colors.inputBg, text: colors.textMuted, border: colors.border };

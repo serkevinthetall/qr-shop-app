@@ -6,22 +6,32 @@ import {
   unwrapPlatformData,
 } from '@/services/platform-envelope';
 
+/** Buyer-facing status — mirrors Merchant / Platform order stages. */
 export type DeliveryStatus =
+  | 'request'
+  | 'approved'
+  | 'ready_pickup'
+  | 'out_for_delivery'
+  | 'completed'
+  | 'cancelled'
+  /** @deprecated Legacy Odoo-era aliases — normalized in getOrderDeliveryStatus. */
   | 'pending'
   | 'preparing'
   | 'partial'
-  | 'delivered'
-  | 'completed'
-  | 'cancelled';
+  | 'delivered';
 
 const KNOWN_ORDER_STATES = ['draft', 'sent', 'sale', 'done', 'cancel'];
 const KNOWN_DELIVERY_STATUSES: DeliveryStatus[] = [
+  'request',
+  'approved',
+  'ready_pickup',
+  'out_for_delivery',
+  'completed',
+  'cancelled',
   'pending',
   'preparing',
   'partial',
   'delivered',
-  'completed',
-  'cancelled',
 ];
 
 export type OrderShippingAddress = {
@@ -164,14 +174,15 @@ function stageToDeliveryStatus(stage: string | undefined): DeliveryStatus {
       return 'cancelled';
     case 'out_for_delivery':
     case 'delivery':
-      return 'delivered';
+      return 'out_for_delivery';
     case 'ready_pickup':
     case 'pickup':
+      return 'ready_pickup';
     case 'approved':
-      return 'preparing';
+      return 'approved';
     case 'request':
     default:
-      return 'pending';
+      return 'request';
   }
 }
 
@@ -307,17 +318,32 @@ function fallbackDeliveryStatus(state: string): DeliveryStatus {
     case 'done':
       return 'completed';
     case 'sale':
-      return 'preparing';
+      return 'approved';
     case 'draft':
     case 'sent':
     default:
-      return 'pending';
+      return 'request';
+  }
+}
+
+/** Map legacy buyer statuses onto Merchant pipeline stages. */
+function normalizeDeliveryStatus(status: DeliveryStatus): DeliveryStatus {
+  switch (status) {
+    case 'pending':
+      return 'request';
+    case 'preparing':
+    case 'partial':
+      return 'approved';
+    case 'delivered':
+      return 'out_for_delivery';
+    default:
+      return status;
   }
 }
 
 export function getOrderDeliveryStatus(order: Pick<Order, 'state' | 'delivery_status'>): DeliveryStatus {
   if (order.delivery_status && KNOWN_DELIVERY_STATUSES.includes(order.delivery_status)) {
-    return order.delivery_status;
+    return normalizeDeliveryStatus(order.delivery_status);
   }
 
   return fallbackDeliveryStatus(order.state);

@@ -44,6 +44,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setIsReady(true));
   }, []);
 
+  /** Web: class for Myanmar-only CSS (e.g. floating cutout label nudge). */
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.lang = language;
+    document.documentElement.classList.toggle('lang-my', language === 'my');
+    document.documentElement.classList.toggle('lang-en', language === 'en');
+  }, [language]);
+
   const setLanguage = useCallback(async (next: Language) => {
     setLanguageState(next);
     setApiClientLanguage(next);

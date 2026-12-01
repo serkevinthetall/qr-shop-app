@@ -71,6 +71,27 @@ function isTimeoutMessage(message: string): boolean {
   return /timed?\s*out|timeout|ETIMEDOUT|အချိန်ကုန်/i.test(message);
 }
 
+/** Map Platform stock errors to localized checkout copy (includes available qty). */
+export function localizeInsufficientStockMessage(
+  message: string,
+  t: TranslateFn,
+): string | null {
+  const withAvail = message.match(
+    /^Not enough stock for (.+?)\.\s*You can order up to (\d+)\.?$/i,
+  );
+  if (withAvail) {
+    return t('checkout.errorNotEnoughStock', {
+      name: withAvail[1].trim(),
+      available: withAvail[2],
+    });
+  }
+  const bare = message.match(/^Not enough stock for (.+)$/i);
+  if (bare) {
+    return t('checkout.errorNotEnoughStockName', { name: bare[1].trim() });
+  }
+  return null;
+}
+
 /**
  * Message safe to show in the UI, or `null` if session expiry already
  * signed the user out (caller should skip setError).
@@ -95,6 +116,11 @@ export function getUserFacingError(
       return isTimeoutMessage(raw) ? t('network.timedOut') : t('network.cannotConnect');
     }
     return fallback;
+  }
+
+  if (raw && t) {
+    const stockMsg = localizeInsufficientStockMessage(raw, t);
+    if (stockMsg) return stockMsg;
   }
 
   if (!raw || isGenericEnglishApiMessage(raw)) {

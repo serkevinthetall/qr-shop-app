@@ -1,7 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
 
-import { useChat } from '@/contexts/chat-context';
 import {
   addNotificationNavigationListeners,
   addNotificationReceivedListener,
@@ -9,9 +8,12 @@ import {
 } from '@/services/device-notifications';
 import { requestCatalogRefresh } from '@/services/catalog-events';
 
+/**
+ * Push/channel bootstrap only. Chat inbox refresh lives in ChatProvider so
+ * this component never depends on chat context (avoids web/HMR provider crashes).
+ */
 export function NotificationBootstrap() {
   const router = useRouter();
-  const { refresh: refreshChat } = useChat();
 
   useEffect(() => {
     prepareNotificationChannels().catch(() => {
@@ -26,16 +28,13 @@ export function NotificationBootstrap() {
       if (data?.type === 'product') {
         requestCatalogRefresh();
       }
-      if (data?.type === 'chat' || data?.kind === 'message') {
-        void refreshChat();
-      }
     });
 
     return () => {
       removeNavigation();
       removeReceived();
     };
-  }, [router, refreshChat]);
+  }, [router]);
 
   return null;
 }

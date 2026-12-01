@@ -979,70 +979,102 @@ export default function AccountScreen() {
             style={{ flex: 1 }}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <View style={[styles.editProfileHeader, { borderBottomColor: colors.border }]}>
-              <Button
-                mode="text"
-                onPress={() => setEditProfileVisible(false)}
-                disabled={isSavingProfile}>
-                {t('common.cancel')}
-              </Button>
               <Text
                 style={[
-                  styles.themeTitle,
-                  { color: colors.text, fontSize: fs(rs(17)), lineHeight: lh(17), flex: 1, textAlign: 'center' },
-                ]}>
+                  styles.editProfileTitle,
+                  {
+                    color: colors.text,
+                    fontSize: fs(rs(17)),
+                    lineHeight: lh(17),
+                  },
+                ]}
+                numberOfLines={1}>
                 {t('account.editProfileTitle')}
               </Text>
-              <Button
-                mode="text"
-                onPress={() => {
-                  void (async () => {
-                    if (!token) return;
-                    const name = editName.trim();
-                    const email = editEmail.trim().toLowerCase();
-                    if (!name) {
-                      setEditProfileError(t('account.profileNameRequired'));
-                      return;
-                    }
-                    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                      setEditProfileError(t('account.profileEmailInvalid'));
-                      return;
-                    }
-                    setEditProfileError('');
-                    setIsSavingProfile(true);
-                    try {
-                      const profile = await updateCustomerProfile(token, {
-                        name,
-                        email,
-                      });
-                      await updateUser({
-                        name: profile.name,
-                        email: profile.email || null,
-                        login:
-                          user?.login && String(user.login).includes('@') && profile.email
-                            ? profile.email
-                            : user?.login,
-                      });
-                      setContact((prev) => ({
-                        ...prev,
-                        name: profile.name || prev.name,
-                        email: profile.email || prev.email,
-                        phone: profile.phone || prev.phone,
-                      }));
-                      setEditProfileVisible(false);
-                      setPhoneToast(t('account.profileSaved'));
-                      hapticSuccess();
-                    } catch (err) {
-                      const message = getUserFacingError(err, t('errors.updateProfile'), t);
-                      if (message) setEditProfileError(message);
-                    } finally {
-                      setIsSavingProfile(false);
-                    }
-                  })();
-                }}
-                loading={isSavingProfile}
-                disabled={isSavingProfile}>
-                {t('account.saveProfile')}
-              </Button>
+              <View style={styles.editProfileActions}>
+                <Pressable
+                  onPress={() => setEditProfileVisible(false)}
+                  disabled={isSavingProfile}
+                  hitSlop={8}
+                  style={styles.editProfileActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.cancel')}>
+                  <Text
+                    style={{
+                      color: isSavingProfile ? colors.textMuted : colors.primary,
+                      fontSize: fs(rs(15)),
+                      lineHeight: lh(15),
+                      fontWeight: '600',
+                    }}>
+                    {t('common.cancel')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    void (async () => {
+                      if (!token || isSavingProfile) return;
+                      const name = editName.trim();
+                      const email = editEmail.trim().toLowerCase();
+                      if (!name) {
+                        setEditProfileError(t('account.profileNameRequired'));
+                        return;
+                      }
+                      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                        setEditProfileError(t('account.profileEmailInvalid'));
+                        return;
+                      }
+                      setEditProfileError('');
+                      setIsSavingProfile(true);
+                      try {
+                        const profile = await updateCustomerProfile(token, {
+                          name,
+                          email,
+                        });
+                        await updateUser({
+                          name: profile.name,
+                          email: profile.email || null,
+                          login:
+                            user?.login && String(user.login).includes('@') && profile.email
+                              ? profile.email
+                              : user?.login,
+                        });
+                        setContact((prev) => ({
+                          ...prev,
+                          name: profile.name || prev.name,
+                          email: profile.email || prev.email,
+                          phone: profile.phone || prev.phone,
+                        }));
+                        setEditProfileVisible(false);
+                        setPhoneToast(t('account.profileSaved'));
+                        hapticSuccess();
+                      } catch (err) {
+                        const message = getUserFacingError(err, t('errors.updateProfile'), t);
+                        if (message) setEditProfileError(message);
+                      } finally {
+                        setIsSavingProfile(false);
+                      }
+                    })();
+                  }}
+                  disabled={isSavingProfile}
+                  hitSlop={8}
+                  style={styles.editProfileActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('account.saveProfile')}>
+                  {isSavingProfile ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <Text
+                      style={{
+                        color: colors.primary,
+                        fontSize: fs(rs(15)),
+                        lineHeight: lh(15),
+                        fontWeight: '700',
+                      }}>
+                      {t('account.saveProfile')}
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
             </View>
 
             <ScrollView
@@ -1256,11 +1288,25 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   editProfileHeader: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 10,
+    gap: 8,
+  },
+  editProfileTitle: {
+    textAlign: 'center',
+    fontWeight: '700',
+  },
+  editProfileActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'space-between',
+  },
+  editProfileActionBtn: {
+    minHeight: 36,
+    justifyContent: 'center',
     paddingHorizontal: 4,
-    minHeight: 52,
   },
   infoRow: {
     marginBottom: 16,

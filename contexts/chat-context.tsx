@@ -10,6 +10,7 @@ import {
 
 import { useAuth } from '@/contexts/auth-context';
 import { fetchChatThreads, type ChatThread } from '@/services/chat-api';
+import { addNotificationReceivedListener } from '@/services/device-notifications';
 
 const POLL_MS = 30000;
 
@@ -55,6 +56,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, [token, refresh]);
 
+  useEffect(() => {
+    return addNotificationReceivedListener((data) => {
+      if (data?.type === 'chat' || data?.kind === 'message') {
+        void refresh();
+      }
+    });
+  }, [refresh]);
+
   const unreadCount = useMemo(
     () => threads.reduce((sum, t) => sum + (Number(t.unread) || 0), 0),
     [threads],
@@ -74,4 +83,9 @@ export function useChat() {
     throw new Error('useChat must be used within a ChatProvider');
   }
   return ctx;
+}
+
+/** Soft read for optional UI — never throws if provider is missing (web/HMR). */
+export function useChatOptional() {
+  return useContext(ChatContext);
 }

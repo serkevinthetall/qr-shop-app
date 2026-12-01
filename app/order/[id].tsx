@@ -33,13 +33,17 @@ type AppColors = ReturnType<typeof useAppColors>;
 function getStatusBadgeColors(status: DeliveryStatus, colors: AppColors) {
   switch (status) {
     case 'completed':
-    case 'delivered':
       return { bg: colors.successBg, text: colors.success, border: colors.success };
     case 'cancelled':
       return { bg: colors.dangerBg, text: colors.danger, border: colors.danger };
-    case 'partial':
+    case 'ready_pickup':
+    case 'out_for_delivery':
+    case 'delivered':
+    case 'approved':
     case 'preparing':
+    case 'partial':
       return { bg: colors.primaryMuted, text: colors.primary, border: colors.primary };
+    case 'request':
     case 'pending':
     default:
       return { bg: colors.inputBg, text: colors.textMuted, border: colors.border };

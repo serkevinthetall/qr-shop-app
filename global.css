@@ -1,3 +1,22 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Paper's outline “cutout” mask is sized for Latin labels. Myanmar glyphs are
+ * taller, so the border line struck through the label. Force a taller mask
+ * and keep the visible label clear of the stroke.
+ */
+html.lang-my [data-testid="text-input-outlined-label-background"] {
+  min-height: 22px !important;
+  height: 22px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  margin-top: -6px !important;
+  box-sizing: content-box !important;
+}
+html.lang-my [data-testid="text-input-outlined-label-active"] {
+  line-height: 1.6 !important;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}

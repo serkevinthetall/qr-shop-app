@@ -1,45 +1,26 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { markWelcomeSeen } from '@/constants/onboarding';
 import { useLanguage } from '@/contexts/language-context';
-import { useAppColors } from '@/contexts/theme-context';
+import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useResponsive } from '@/hooks/use-responsive';
 
-const FEATURES = [
-  {
-    id: 'products',
-    icon: 'inventory-2' as const,
-    titleKey: 'welcome.featureProductsTitle',
-    descriptionKey: 'welcome.featureProductsDescription',
-  },
-  {
-    id: 'coupons',
-    icon: 'card-giftcard' as const,
-    titleKey: 'welcome.featureCouponsTitle',
-    descriptionKey: 'welcome.featureCouponsDescription',
-  },
-  {
-    id: 'orders',
-    icon: 'receipt-long' as const,
-    titleKey: 'welcome.featureOrdersTitle',
-    descriptionKey: 'welcome.featureOrdersDescription',
-  },
-] as const;
+const LOGO_LIGHT = require('@/assets/images/icon.png');
+const LOGO_DARK = require('@/assets/images/logo-dark.png');
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const colors = useAppColors();
+  const { isDark } = useThemeMode();
   const { rs, contentMaxWidth, horizontalPadding } = useResponsive();
   const { t, lh, language } = useLanguage();
 
   const titleSize = language === 'my' ? rs(22) : rs(26);
   const subtitleSize = language === 'my' ? rs(12) : rs(14);
-  const featureTitleSize = language === 'my' ? rs(12) : rs(14);
-  const featureDescSize = language === 'my' ? rs(11) : rs(12);
   const hintSize = language === 'my' ? rs(12) : rs(13);
+  const logoSize = rs(88);
 
   const handleContinue = async () => {
     await markWelcomeSeen();
@@ -58,9 +39,12 @@ export default function WelcomeScreen() {
             styles.content,
             { paddingHorizontal: horizontalPadding, maxWidth: contentMaxWidth },
           ]}>
-          <View style={[styles.heroIcon, { backgroundColor: colors.primaryMuted }]}>
-            <MaterialIcons name="storefront" size={rs(48)} color={colors.primary} />
-          </View>
+          <Image
+            source={isDark ? LOGO_DARK : LOGO_LIGHT}
+            style={{ width: logoSize, height: logoSize, marginBottom: 24, alignSelf: 'center' }}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
 
           <Text
             style={[
@@ -76,45 +60,6 @@ export default function WelcomeScreen() {
             ]}>
             {t('welcome.subtitle')}
           </Text>
-
-          <View style={styles.features}>
-            {FEATURES.map((feature) => (
-              <View
-                key={feature.id}
-                style={[
-                  styles.featureCard,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}>
-                <View style={[styles.featureIcon, { backgroundColor: colors.primaryMuted }]}>
-                  <MaterialIcons name={feature.icon} size={rs(22)} color={colors.primary} />
-                </View>
-                <View style={styles.featureText}>
-                  <Text
-                    style={[
-                      styles.featureTitle,
-                      {
-                        color: colors.text,
-                        fontSize: featureTitleSize,
-                        lineHeight: lh(featureTitleSize),
-                      },
-                    ]}>
-                    {t(feature.titleKey)}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.featureDescription,
-                      {
-                        color: colors.textMuted,
-                        fontSize: featureDescSize,
-                        lineHeight: lh(featureDescSize),
-                      },
-                    ]}>
-                    {t(feature.descriptionKey)}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
 
           <Text
             style={[
@@ -145,15 +90,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'center',
   },
-  heroIcon: {
-    width: 88,
-    height: 88,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: 24,
-  },
   title: {
     fontWeight: '800',
     textAlign: 'center',
@@ -162,35 +98,6 @@ const styles = StyleSheet.create({
   subtitle: {
     textAlign: 'center',
     marginBottom: 28,
-  },
-  features: {
-    gap: 12,
-    marginBottom: 28,
-  },
-  featureCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
-    gap: 12,
-  },
-  featureIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  featureText: {
-    flex: 1,
-  },
-  featureTitle: {
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  featureDescription: {
-    fontWeight: '500',
   },
   hint: {
     textAlign: 'center',
