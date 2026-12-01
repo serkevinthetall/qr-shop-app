@@ -13,6 +13,7 @@ import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
 import { rememberProductPreview } from '@/services/product-preview-cache';
 import type { Product } from '@/types/product';
+import { isLiquidUiEnabled } from '@/utils/liquid-ui';
 
 export default function WishlistScreen() {
   const router = useRouter();
@@ -21,6 +22,7 @@ export default function WishlistScreen() {
   const { items, count, hasItems, clear } = useWishlist();
   const { horizontalPadding, contentMaxWidth, gridGap, gridColumns, width } =
     useResponsive();
+  const liquid = isLiquidUiEnabled();
   /** Actual grid row width after padding / max-width — drives card size on resize. */
   const [gridWidth, setGridWidth] = useState(0);
 
@@ -40,7 +42,9 @@ export default function WishlistScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.screen, { backgroundColor: colors.background }]}
+      edges={liquid ? [] : ['top']}>
       <DetailHeaderBar title={t('wishlist.title')} />
       {!hasItems ? (
         <View style={styles.empty}>

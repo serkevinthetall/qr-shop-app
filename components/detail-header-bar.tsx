@@ -27,12 +27,15 @@ export function DetailHeaderBar({ title, paddingHorizontal, style }: DetailHeade
   const insets = useSafeAreaInsets();
   const colors = useAppColors();
   const { isDark } = useThemeMode();
-  const { fs, lh } = useLanguage();
+  const { fs, language } = useLanguage();
   const { rs, horizontalPadding } = useResponsive();
   const liquid = isLiquidUiEnabled();
   const pad = paddingHorizontal ?? horizontalPadding;
   const titleColor = liquid && !isDark ? '#111827' : colors.text;
   const iconColor = liquid && !isDark ? '#111827' : colors.text;
+  // Burmese needs extra vertical room — tight minHeight/lineHeight clips glyphs.
+  const isMyanmar = language === 'my';
+  const barPadY = isMyanmar ? 14 : 10;
 
   return (
     <LiquidSurface
@@ -42,7 +45,9 @@ export function DetailHeaderBar({ title, paddingHorizontal, style }: DetailHeade
           borderBottomColor: liquid ? 'transparent' : colors.border,
           borderBottomWidth: liquid ? 0 : StyleSheet.hairlineWidth,
           paddingHorizontal: pad,
-          paddingTop: (liquid ? insets.top : 0) + 10,
+          paddingTop: (liquid ? insets.top : 0) + barPadY,
+          paddingBottom: barPadY,
+          minHeight: (liquid ? insets.top : 0) + (isMyanmar ? 56 : 44),
         },
         style,
       ]}
@@ -58,7 +63,15 @@ export function DetailHeaderBar({ title, paddingHorizontal, style }: DetailHeade
         <MaterialIcons name="arrow-back" size={24} color={iconColor} />
       </Pressable>
       <Text
-        style={[styles.headerTitle, { color: titleColor, fontSize: fs(rs(20)), lineHeight: lh(20) }]}
+        style={[
+          styles.headerTitle,
+          {
+            color: titleColor,
+            fontSize: fs(rs(20)),
+            // Never set lineHeight — it clips Burmese (see language-context `lh`).
+            ...(isMyanmar ? { paddingVertical: 2 } : null),
+          },
+        ]}
         numberOfLines={1}>
         {title}
       </Text>
@@ -71,8 +84,6 @@ const styles = StyleSheet.create({
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
-    paddingBottom: 10,
   },
   backButton: {
     width: 40,
