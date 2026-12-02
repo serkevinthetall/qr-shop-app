@@ -96,13 +96,15 @@ export default function ChatThreadScreen() {
   const { token } = useAuth();
   const { refresh: refreshInbox } = useChat();
   const { t, fs, lh } = useLanguage();
-  const { rs } = useResponsive();
+  const { rs, width: layoutWidth } = useResponsive();
   const params = useLocalSearchParams<{ shopId: string }>();
   const shopId = typeof params.shopId === 'string' ? decodeURIComponent(params.shopId) : '';
 
   const liquid = isLiquidUiEnabled();
   const cardBorder = liquid ? liquidGlassBorder(isDark) : colors.border;
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  /** Explicit px width — % + flex-end shrink wraps Myanmar into 1-glyph columns. */
+  const productBubbleWidth = Math.min(Math.max(layoutWidth * 0.78, 260), 340);
 
   const [shopName, setShopName] = useState(t('messages.shopFallback'));
   const [shopLogoUrl, setShopLogoUrl] = useState<string | null>(null);
@@ -319,6 +321,14 @@ export default function ChatThreadScreen() {
                 <View
                   style={[
                     styles.bubble,
+                    mine ? styles.bubbleAlignMine : styles.bubbleAlignTheirs,
+                    hasProduct
+                      ? {
+                          width: productBubbleWidth,
+                          maxWidth: productBubbleWidth,
+                          minWidth: productBubbleWidth,
+                        }
+                      : null,
                     {
                       backgroundColor: mine ? colors.primary : colors.card,
                       borderColor: mine ? colors.primary : cardBorder,
@@ -340,12 +350,14 @@ export default function ChatThreadScreen() {
                           <MaterialIcons name="inventory-2" size={18} color={mine ? colors.onPrimary : colors.primary} />
                         </View>
                       )}
-                      <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={styles.productTextCol}>
                         <Text
                           style={{
                             color: mine ? colors.onPrimary : colors.text,
                             fontWeight: '700',
                             fontSize: fs(13),
+                            lineHeight: lh(13),
+                            flexShrink: 1,
                           }}
                           numberOfLines={2}>
                           {item.productName}
@@ -355,8 +367,11 @@ export default function ChatThreadScreen() {
                             style={{
                               color: mine ? colors.onPrimary : colors.primary,
                               fontSize: fs(12),
+                              lineHeight: lh(12),
                               marginTop: 2,
-                            }}>
+                              flexShrink: 1,
+                            }}
+                            numberOfLines={1}>
                             {item.productPriceLabel}
                           </Text>
                         ) : null}
@@ -364,12 +379,19 @@ export default function ChatThreadScreen() {
                       <MaterialIcons
                         name="chevron-right"
                         size={18}
+                        style={{ flexShrink: 0 }}
                         color={mine ? 'rgba(255,255,255,0.7)' : colors.textMuted}
                       />
                     </Pressable>
                   ) : null}
                   {showText ? (
-                    <Text style={{ color: mine ? colors.onPrimary : colors.text, fontSize: fs(14) }}>
+                    <Text
+                      style={{
+                        color: mine ? colors.onPrimary : colors.text,
+                        fontSize: fs(14),
+                        lineHeight: lh(14),
+                        alignSelf: 'stretch',
+                      }}>
                       {rawText}
                     </Text>
                   ) : null}
@@ -601,14 +623,30 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 6,
   },
+  bubbleAlignMine: { alignSelf: 'flex-end' },
+  bubbleAlignTheirs: { alignSelf: 'flex-start' },
   productCard: {
     flexDirection: 'row',
+    alignSelf: 'stretch',
+    width: '100%',
     gap: 8,
     borderRadius: 10,
     padding: 8,
     alignItems: 'center',
   },
-  productImage: { width: 40, height: 40, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.08)' },
+  productTextCol: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
+  },
+  productImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    backgroundColor: 'rgba(0,0,0,0.08)',
+    flexShrink: 0,
+  },
   metaRow: {
     marginTop: 2,
     flexDirection: 'row',
