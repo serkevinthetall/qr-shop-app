@@ -143,15 +143,13 @@ export function ServerDownNotice() {
     );
   }
 
-  const title = t('network.serverDownTitle');
-  const body = t('network.serverDownBody');
-
+  // Same layout as offline notice — title + short note + Retry / Close (no DNS tip).
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleQuit}>
       <View
         style={[
           styles.backdrop,
-          { backgroundColor: colors.isDark ? 'rgba(0,0,0,0.75)' : 'rgba(15,23,42,0.45)' },
+          { backgroundColor: colors.isDark ? 'rgba(0,0,0,0.7)' : 'rgba(15,23,42,0.4)' },
         ]}>
         <View
           style={[
@@ -167,20 +165,12 @@ export function ServerDownNotice() {
           </View>
 
           <Text style={[styles.title, { color: colors.text, fontSize: fs(rs(17)), lineHeight: lh(17) }]}>
-            {title}
+            {t('network.serverDownTitle')}
           </Text>
 
           <Text
             style={[styles.body, { color: colors.textMuted, fontSize: fs(rs(14)), lineHeight: lh(14) }]}>
-            {body}
-          </Text>
-
-          <Text
-            style={[
-              styles.tip,
-              { color: colors.textMuted, fontSize: fs(rs(12)), lineHeight: lh(12) },
-            ]}>
-            {t('network.serverDownDnsTip')}
+            {t('network.serverDownBody')}
           </Text>
 
           <View style={styles.actions}>
@@ -216,14 +206,7 @@ export function ServerDownNotice() {
                   },
                 ]}
                 accessibilityRole="button">
-                <Text
-                  style={[
-                    styles.actionText,
-                    {
-                      color: colors.text,
-                      fontSize: fs(14),
-                    },
-                  ]}>
+                <Text style={[styles.actionText, { color: colors.text, fontSize: fs(14) }]}>
                   {isQuitting ? '...' : t('network.quit')}
                 </Text>
               </Pressable>
@@ -295,7 +278,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 300,
+    maxWidth: 280,
     borderRadius: 20,
     borderWidth: 1,
     paddingTop: 32,
@@ -324,12 +307,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     textAlign: 'center',
     marginBottom: 20,
-  },
-  tip: {
-    fontWeight: '500',
-    textAlign: 'center',
-    marginBottom: 20,
-    opacity: 0.9,
   },
   actions: {
     width: '100%',

@@ -50,6 +50,12 @@ import {
   liquidGlassFill,
 } from '@/utils/liquid-ui';
 
+/** Merchant auto "Shared: …" captions only — buyer ask-about text must stay visible. */
+function isMerchantShareCaption(text: string): boolean {
+  const t = text.trim();
+  return t.startsWith('Shared:') || t.startsWith('မျှဝေထားသည်');
+}
+
 function formatBubbleTime(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
@@ -195,6 +201,8 @@ export default function ChatThreadScreen() {
     const text = draft.trim();
     if ((!text && !attached) || !token || !shopId || sending) return;
 
+    // Buyer opened chat from a product → keep the ask-about letter + product card.
+    // (Merchant shares are product-only; that path never uses this client.)
     const bodyText =
       text ||
       (attached ? t('messages.askAboutProduct', { name: attached.name }) : '');
@@ -300,7 +308,12 @@ export default function ChatThreadScreen() {
           }
           renderItem={({ item }) => {
             const mine = item.from === 'buyer';
-            const hasProduct = Boolean(item.productName?.trim());
+            const productName = item.productName?.trim() || '';
+            const hasProduct = Boolean(productName);
+            const rawText = (item.text || '').trim();
+            // Hide merchant-only "Shared: …" captions; buyer ask-about text stays.
+            const showText =
+              Boolean(rawText) && !(hasProduct && isMerchantShareCaption(rawText));
             return (
               <View style={[styles.bubbleRow, mine ? styles.bubbleRowMine : styles.bubbleRowTheirs]}>
                 <View
@@ -355,9 +368,9 @@ export default function ChatThreadScreen() {
                       />
                     </Pressable>
                   ) : null}
-                  {item.text ? (
+                  {showText ? (
                     <Text style={{ color: mine ? colors.onPrimary : colors.text, fontSize: fs(14) }}>
-                      {item.text}
+                      {rawText}
                     </Text>
                   ) : null}
                   <View style={styles.metaRow}>

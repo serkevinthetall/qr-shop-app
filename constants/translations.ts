@@ -43,8 +43,6 @@ const en: TranslationTree = {
     invalidResponse: 'Something went wrong. Please try again later.',
     serverDownTitle: 'Temporarily unavailable',
     serverDownBody: 'QR Shop is temporarily unavailable. Please try again in a moment.',
-    serverDownDnsTip:
-      'On Atom: Settings → Network → Private DNS → hostname one.one.one.one, then Retry.',
     maintenanceTitle: 'Server is on maintenance',
   },
   errors: {
@@ -431,6 +429,8 @@ const en: TranslationTree = {
     newMessageBody: 'Tap to open the chat.',
     orderUpdateTitle: 'Order update',
     orderUpdateBody: 'Tap to view your order.',
+    announcementTitle: 'Announcement',
+    announcementBody: 'News from QR Shop.',
     justNow: 'Just now',
     minutesAgo: '{count}m ago',
     hoursAgo: '{count}h ago',
@@ -472,7 +472,7 @@ const en: TranslationTree = {
     selectDate: 'Tap to select date',
     successTitle: 'Thank you for your order',
     successMessage:
-      'We have received your order successfully.\n\n• We will carefully prepare and deliver your items\n• You can track your order status anytime in Orders\n• If you need any assistance, please call or Viber us from Account → Need help',
+      'We have received your order successfully.\n\n• We will carefully prepare and deliver your items\n• You can track your order status anytime in Orders',
     errorNotSignedIn: 'You are not signed in.',
     errorEmptyCart: 'Your cart is empty.',
     errorUploadScreenshot: 'Please upload your KPay payment screenshot.',
@@ -626,8 +626,6 @@ const my: TranslationTree = {
     invalidResponse: 'တစ်ခုခု မှားယွင်းနေပါသည်။ နောက်မှ ထပ်မံကြိုးစားပါ။',
     serverDownTitle: 'ယာယီ မရရှိနိုင်ပါ',
     serverDownBody: 'QR Shop ကို ယာယီ အသုံးပြု၍ မရနိုင်ပါ။ ခဏနေမှ ထပ်မံကြိုးစားပါ။',
-    serverDownDnsTip:
-      'Atom: Settings → Network → Private DNS → one.one.one.one ထည့်ပြီး ထပ်ကြိုးစားပါ။',
     maintenanceTitle: 'ဆာဗာပြုပြင်နေပါသည်',
   },
   errors: {
@@ -1013,6 +1011,8 @@ const my: TranslationTree = {
     newMessageBody: 'ချတ် ဖွင့်ရန် နှိပ်ပါ။',
     orderUpdateTitle: 'အော်ဒါ အပ်ဒိတ်',
     orderUpdateBody: 'အော်ဒါကို ကြည့်ရန် နှိပ်ပါ။',
+    announcementTitle: 'ကြေညာချက်',
+    announcementBody: 'QR Shop မှ သတင်းအချက်အလက်။',
     justNow: 'ယခုလေးတင်',
     minutesAgo: '{count} မိနစ်က',
     hoursAgo: '{count} နာရီက',
@@ -1054,7 +1054,7 @@ const my: TranslationTree = {
     selectDate: 'ရက်ရွေးရန် နှိပ်ပါ',
     successTitle: 'အော်ဒါတင်ခြင်း အောင်မြင်ပါသည်။ ✅',
     successMessage:
-      'သင့်အော်ဒါကို လက်ခံရရှိပါပြီ။\n\n• အော်ဒါကို စစ်ဆေးအတည်ပြုပြီး ပို့ဆောင်ရန် စီစဉ်ပေးပါမည်။\n• အော်ဒါအခြေအနေကို အော်ဒါများ တွင် စစ်ဆေးနိုင်ပါသည်။\n• အကူအညီလိုအပ်ပါက အကောင့် → အကူအညီ မှ ဆက်သွယ်နိုင်ပါသည်။\n\nQR Shop ကို ယုံကြည်စွာ အားပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။',
+      'သင့်အော်ဒါကို လက်ခံရရှိပါပြီ။\n\n• အော်ဒါကို စစ်ဆေးအတည်ပြုပြီး ပို့ဆောင်ရန် စီစဉ်ပေးပါမည်။\n• အော်ဒါအခြေအနေကို အော်ဒါများ တွင် စစ်ဆေးနိုင်ပါသည်။ \nQR Shop ကို ယုံကြည်စွာ အားပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။',
     errorNotSignedIn: 'သင် အကောင့်ဝင်မထားပါ။',
     errorEmptyCart: 'သင့်စျေးခြင်း ဗလာဖြစ်နေသည်။',
     errorUploadScreenshot: 'KPay ငွေပေးချေမှု ဓာတ်ပုံ တင်ပါ။',

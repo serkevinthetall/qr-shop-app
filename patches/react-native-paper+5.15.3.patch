@@ -1,5 +1,3 @@
-diff --git a/node_modules/react-native-paper/src/components/TextInput/Label/InputLabel.tsx b/node_modules/react-native-paper/src/components/TextInput/Label/InputLabel.tsx
-index 1111111..2222222 100644
 --- a/node_modules/react-native-paper/src/components/TextInput/Label/InputLabel.tsx
 +++ b/node_modules/react-native-paper/src/components/TextInput/Label/InputLabel.tsx
 @@ -209,7 +209,9 @@
@@ -13,8 +11,6 @@ index 1111111..2222222 100644
    },
    labelContainer: {
      zIndex: 3,
-diff --git a/node_modules/react-native-paper/lib/module/components/TextInput/Label/InputLabel.js b/node_modules/react-native-paper/lib/module/components/TextInput/Label/InputLabel.js
-index 1111111..2222222 100644
 --- a/node_modules/react-native-paper/lib/module/components/TextInput/Label/InputLabel.js
 +++ b/node_modules/react-native-paper/lib/module/components/TextInput/Label/InputLabel.js
 @@ -153,7 +153,8 @@
@@ -27,8 +23,6 @@ index 1111111..2222222 100644
    },
    labelContainer: {
      zIndex: 3
-diff --git a/node_modules/react-native-paper/lib/commonjs/components/TextInput/Label/InputLabel.js b/node_modules/react-native-paper/lib/commonjs/components/TextInput/Label/InputLabel.js
-index 1111111..2222222 100644
 --- a/node_modules/react-native-paper/lib/commonjs/components/TextInput/Label/InputLabel.js
 +++ b/node_modules/react-native-paper/lib/commonjs/components/TextInput/Label/InputLabel.js
 @@ -160,7 +160,8 @@
@@ -41,8 +35,6 @@ index 1111111..2222222 100644
    },
    labelContainer: {
      zIndex: 3
-diff --git a/node_modules/react-native-paper/src/components/TextInput/Label/LabelBackground.tsx b/node_modules/react-native-paper/src/components/TextInput/Label/LabelBackground.tsx
-index 1111111..2222222 100644
 --- a/node_modules/react-native-paper/src/components/TextInput/Label/LabelBackground.tsx
 +++ b/node_modules/react-native-paper/src/components/TextInput/Label/LabelBackground.tsx
 @@ -67,9 +67,11 @@
@@ -59,8 +51,6 @@ index 1111111..2222222 100644
            backgroundColor,
            opacity,
            transform: labelTextTransform,
-diff --git a/node_modules/react-native-paper/lib/module/components/TextInput/Label/LabelBackground.js b/node_modules/react-native-paper/lib/module/components/TextInput/Label/LabelBackground.js
-index 1111111..2222222 100644
 --- a/node_modules/react-native-paper/lib/module/components/TextInput/Label/LabelBackground.js
 +++ b/node_modules/react-native-paper/lib/module/components/TextInput/Label/LabelBackground.js
 @@ -47,9 +47,10 @@
@@ -76,15 +66,14 @@ index 1111111..2222222 100644
        backgroundColor,
        opacity,
        transform: labelTextTransform
-diff --git a/node_modules/react-native-paper/lib/commonjs/components/TextInput/Label/LabelBackground.js b/node_modules/react-native-paper/lib/commonjs/components/TextInput/Label/LabelBackground.js
-index 1111111..2222222 100644
 --- a/node_modules/react-native-paper/lib/commonjs/components/TextInput/Label/LabelBackground.js
 +++ b/node_modules/react-native-paper/lib/commonjs/components/TextInput/Label/LabelBackground.js
-@@ -55,9 +55,9 @@
+@@ -55,9 +55,10 @@
      key: "labelBackground-text",
      testID: `${testID}-label-background`,
      style: [placeholderStyle, labelStyle, styles.outlinedLabel, {
 -      top: topPosition + 1,
++      // Extra vertical pad so Myanmar cutout labels are fully masked.
 +      top: topPosition - 4,
        width: labelLayoutWidth - placeholderStyle.paddingHorizontal,
 -      height: labelLayoutHeight,

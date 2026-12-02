@@ -10,7 +10,7 @@ import {
 
 export type AppNotification = {
   id: string;
-  type?: 'product' | 'coupon' | 'message' | 'order' | string;
+  type?: 'product' | 'coupon' | 'message' | 'order' | 'announcement' | string;
   title?: string;
   body?: string;
   product_id?: string;

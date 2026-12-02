@@ -63,6 +63,7 @@ export default function NotificationsScreen() {
     const isProduct = item.type === 'product';
     const isMessage = item.type === 'message';
     const isOrder = item.type === 'order';
+    const isAnnouncement = item.type === 'announcement';
     const title = isProduct
       ? t('notifications.productOccurredTitle', {
           ribbon: item.ribbon_name?.trim() || t('notifications.newProductTitle'),
@@ -71,14 +72,18 @@ export default function NotificationsScreen() {
         ? item.title?.trim() || t('notifications.newMessageTitle')
         : isOrder
           ? item.title?.trim() || t('notifications.orderUpdateTitle')
-          : t('notifications.newCouponTitle');
+          : isAnnouncement
+            ? item.title?.trim() || t('notifications.announcementTitle')
+            : t('notifications.newCouponTitle');
     const body = isProduct
       ? `${item.product_name} — ${t('notifications.newProductBody')}`
       : isMessage
         ? item.body?.trim() || t('notifications.newMessageBody')
         : isOrder
           ? item.body?.trim() || t('notifications.orderUpdateBody')
-          : t('notifications.newCouponBody', { code: item.coupon_code || '' });
+          : isAnnouncement
+            ? item.body?.trim() || t('notifications.announcementBody')
+            : t('notifications.newCouponBody', { code: item.coupon_code || '' });
 
     const canOpen =
       (isProduct && Boolean(item.product_id)) ||
@@ -86,6 +91,7 @@ export default function NotificationsScreen() {
       (isOrder && Boolean(item.order_id));
 
     const onPress = () => {
+      if (isAnnouncement) return;
       if (isProduct && item.product_id) {
         router.push(`/product/${item.product_id}` as Href);
         return;
@@ -109,7 +115,9 @@ export default function NotificationsScreen() {
         ? 'chat'
         : isOrder
           ? 'local-shipping'
-          : 'confirmation-number';
+          : isAnnouncement
+            ? 'campaign'
+            : 'confirmation-number';
 
     return (
       <Pressable
