@@ -26,6 +26,7 @@ import {
 import { rememberProductPreview } from '@/services/product-preview-cache';
 import type { Product } from '@/types/product';
 import { getCategoryId, getCategoryName } from '@/types/product';
+import { MYANMAR_FONTS } from '@/constants/fonts';
 import { inputCaretProps } from '@/constants/text-input';
 
 type TabId = 'shop' | 'about';
@@ -39,7 +40,8 @@ export default function ShopCatalogScreen() {
   const colors = useAppColors();
   const { isDark } = useThemeMode();
   const { token } = useAuth();
-  const { t, fs, lh } = useLanguage();
+  const { t, fs, lh, language } = useLanguage();
+  const isMyanmar = language === 'my';
   const { horizontalPadding, contentMaxWidth, gridGap, width, isWebsiteLayout } =
     useResponsive();
   const params = useLocalSearchParams<{ shopId: string; name?: string; logo?: string }>();
@@ -197,31 +199,55 @@ export default function ShopCatalogScreen() {
               </Text>
             )}
           </View>
-          <Text
-            style={{
-              marginTop: 8,
-              color: colors.text,
-              fontWeight: '800',
-              fontSize: fs(isWebsiteLayout ? 26 : 18),
-              lineHeight: lh(isWebsiteLayout ? 26 : 18),
-            }}
-            numberOfLines={2}>
-            {displayName}
-          </Text>
-          {tagline ? (
+          <View style={{ marginTop: 8, overflow: 'hidden' }}>
             <Text
-              style={{ marginTop: 2, color: colors.textMuted, fontSize: fs(isWebsiteLayout ? 14 : 12) }}
-              numberOfLines={2}>
-              {tagline}
+              style={{
+                color: colors.text,
+                fontSize: fs(isWebsiteLayout ? 26 : 18),
+                ...(isMyanmar
+                  ? {
+                      fontFamily: MYANMAR_FONTS.bold,
+                      fontWeight: 'normal' as const,
+                      paddingTop: 2,
+                      paddingBottom: 4,
+                      overflow: 'hidden' as const,
+                    }
+                  : {
+                      fontWeight: '800' as const,
+                      lineHeight: lh(isWebsiteLayout ? 26 : 18),
+                    }),
+              }}
+              numberOfLines={2}
+              ellipsizeMode="tail">
+              {displayName}
             </Text>
-          ) : null}
+            {tagline ? (
+              <Text
+                style={{
+                  marginTop: 2,
+                  color: colors.textMuted,
+                  fontSize: fs(isWebsiteLayout ? 14 : 12),
+                  ...(isMyanmar
+                    ? {
+                        fontFamily: MYANMAR_FONTS.regular,
+                        paddingBottom: 2,
+                        overflow: 'hidden' as const,
+                      }
+                    : null),
+                }}
+                numberOfLines={2}
+                ellipsizeMode="tail">
+                {tagline}
+              </Text>
+            ) : null}
+          </View>
         </View>
 
         <View
           style={[
             styles.tabs,
             {
-              marginTop: isWebsiteLayout ? 18 : 12,
+              marginTop: (isWebsiteLayout ? 18 : 12) + (isMyanmar ? 4 : 0),
               paddingHorizontal: bodyPad,
               maxWidth: isWebsiteLayout ? 360 : undefined,
             },

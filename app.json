@@ -24,7 +24,7 @@
           "remote-notification"
         ]
       },
-      "buildNumber": "35"
+      "buildNumber": "36"
     },
     "android": {
       "package": "com.qrshop.myanmar",
