@@ -379,7 +379,8 @@ export const FulfillmentCheckoutSection = forwardRef<
         setShopDeliveryOn(deliveryEnabled);
         setShopExpressOn(expressEnabled);
 
-        let nextCanPickup = settingsList.every((s) => s.pickupEnabled);
+        /** No chips until township is fixed — same-state / zone / express need it. */
+        let nextCanPickup = false;
         let nextCanDelivery = false;
         let nextCanExpress = false;
         let nextDeliveryFee: number | null = null;

@@ -510,9 +510,9 @@ const en: TranslationTree = {
     selected: 'Selected',
     markPickup: 'Please select a pickup point.',
     markContact: 'Please select a contact address.',
-    closedCheckout: 'This shop did not open for checkout for your location.',
+    closedCheckout: 'Your current location is not supported. Please contact the merchant.',
     closedCheckoutCall: 'Call the shop: {phone}',
-    closedCheckoutNoPhone: 'Contact the shop to arrange your order.',
+    closedCheckoutNoPhone: 'Message the shop to arrange your order.',
     feeLabel: 'Fee',
   },
   changePassword: {
@@ -1092,9 +1092,9 @@ const my: TranslationTree = {
     selected: 'ရွေးထားသည်',
     markPickup: 'လာယူမည့်နေရာ တစ်ခု ရွေးပါ။',
     markContact: 'ဆက်သွယ်ရန် လိပ်စာ တစ်ခု ရွေးပါ။',
-    closedCheckout: 'ဤဆိုင်သည် သင့်တည်နေရာအတွက် မှာယူမှု မဖွင့်ထားပါ။',
+    closedCheckout: 'သင့်လက်ရှိတည်နေရာကို မပံ့ပိုးပါ။ ဆိုင်ကို ဆက်သွယ်ပါ။',
     closedCheckoutCall: 'ဆိုင်ကို ဆက်သွယ်ပါ: {phone}',
-    closedCheckoutNoPhone: 'အော်ဒါအတွက် ဆိုင်ကို ဆက်သွယ်ပါ။',
+    closedCheckoutNoPhone: 'အော်ဒါအတွက် ဆိုင်ကို မက်ဆေ့ချ် ပို့ပါ။',
     feeLabel: 'ကြေး',
   },
   changePassword: {
