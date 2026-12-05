@@ -206,6 +206,9 @@ const en: TranslationTree = {
     oneShopCheckoutHint: 'Checkout one merchant at a time — use Checkout under each shop.',
     checkoutShop: 'Checkout this shop',
     selectShopToCheckout: 'Choose a shop to checkout',
+    bogoPaid: 'Paid · {n}',
+    bogoFree: 'Free · Buy {buy} Get {get}',
+    bogoFreePrice: 'FREE',
   },
   orders: {
     title: 'Orders',
@@ -790,6 +793,9 @@ const my: TranslationTree = {
     oneShopCheckoutHint: 'တစ်ကြိမ်လျှင် ဆိုင်တစ်ဆိုင်သာ ငွေရှင်းပါ — ဆိုင်အောက်ရှိ Checkout ကို သုံးပါ။',
     checkoutShop: 'ဤဆိုင်ကို ငွေရှင်းမည်',
     selectShopToCheckout: 'ငွေရှင်းမည့်ဆိုင်ကို ရွေးပါ',
+    bogoPaid: 'ပေးချေ · {n}',
+    bogoFree: 'အခမဲ့ · Buy {buy} Get {get}',
+    bogoFreePrice: 'အခမဲ့',
   },
   orders: {
     title: 'အော်ဒါများ',

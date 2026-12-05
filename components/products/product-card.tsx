@@ -22,6 +22,7 @@ import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
+import { bogoCartSplit } from '@/lib/product-promotion';
 import type { Product } from '@/types/product';
 import {
   compareAtForQty,
@@ -471,10 +472,11 @@ export function CartLineItem({
   const { fs, lh, t } = useLanguage();
   const imageUri = getProductImageUri(product);
   const opacity = useRef(new Animated.Value(1)).current;
-  const unitPrice = unitPriceForQty(product, quantity);
   const lineTotal = lineTotalForQty(product, quantity);
   const channelLabel = priceChannelLabel(product, t, quantity);
   const qtyHint = wholesaleQtyHint(product, quantity, t);
+  const { paidQty, freeQty } = bogoCartSplit(quantity, product.promotion);
+  const showBogoSplit = product.promotion?.kind === 'bogo' && freeQty > 0;
 
   const animateAndRemove = () => {
     Animated.timing(opacity, {
@@ -494,62 +496,104 @@ export function CartLineItem({
   };
 
   return (
-    <Animated.View style={[styles.cartItem, { opacity }]}>
-      <View style={[styles.cartImageWrap, { backgroundColor: colors.inputBg }]}>
-        <Image
-          source={{ uri: imageUri }}
-          style={styles.cartImage}
-          contentFit="cover"
-          transition={200}
-        />
-      </View>
-
-      <View style={styles.cartContent}>
-        <View style={styles.cartTopRow}>
-          <Text
-            style={[styles.cartName, { color: colors.text, fontSize: fs(rs(16)), lineHeight: lh(16) }]}
-            numberOfLines={2}>
-            {product.name}
-          </Text>
-          <IconButton
-            icon="trash-can-outline"
-            size={20}
-            iconColor={colors.danger}
-            onPress={animateAndRemove}
-            style={styles.trashButton}
+    <Animated.View style={{ opacity }}>
+      <View style={styles.cartItem}>
+        <View style={[styles.cartImageWrap, { backgroundColor: colors.inputBg }]}>
+          <Image
+            source={{ uri: imageUri }}
+            style={styles.cartImage}
+            contentFit="cover"
+            transition={200}
           />
         </View>
 
-        <Text
-          style={[styles.priceChannel, { color: colors.textMuted, fontSize: fs(rs(9)) }]}
-          numberOfLines={1}>
-          {channelLabel}
-        </Text>
-        {qtyHint ? (
+        <View style={styles.cartContent}>
+          <View style={styles.cartTopRow}>
+            <Text
+              style={[styles.cartName, { color: colors.text, fontSize: fs(rs(16)), lineHeight: lh(16) }]}
+              numberOfLines={2}>
+              {product.name}
+            </Text>
+            <IconButton
+              icon="trash-can-outline"
+              size={20}
+              iconColor={colors.danger}
+              onPress={animateAndRemove}
+              style={styles.trashButton}
+            />
+          </View>
+
           <Text
-            style={[styles.priceHint, { color: colors.textMuted, fontSize: fs(rs(9)), marginBottom: 4 }]}
-            numberOfLines={2}>
-            {qtyHint}
+            style={[styles.priceChannel, { color: colors.textMuted, fontSize: fs(rs(9)) }]}
+            numberOfLines={1}>
+            {showBogoSplit
+              ? t('cart.bogoPaid', { n: paidQty })
+              : channelLabel}
           </Text>
-        ) : null}
+          {qtyHint && !showBogoSplit ? (
+            <Text
+              style={[styles.priceHint, { color: colors.textMuted, fontSize: fs(rs(9)), marginBottom: 4 }]}
+              numberOfLines={2}>
+              {qtyHint}
+            </Text>
+          ) : null}
 
-        <View style={styles.cartBottomRow}>
-          <Text style={[styles.cartPrice, { color: colors.primary, fontSize: rs(16) }]}>
-            {formatPrice(lineTotal)}
-          </Text>
+          <View style={styles.cartBottomRow}>
+            <Text style={[styles.cartPrice, { color: colors.primary, fontSize: rs(16) }]}>
+              {formatPrice(lineTotal)}
+            </Text>
 
-          <QuantityStepper
-            value={quantity}
-            onChange={onQuantityChange}
-            onDecreaseAtMin={handleDecreaseAtMin}
-            fontSize={rs(15)}
-            iconSize={16}
-            borderColor={colors.border}
-            backgroundColor={colors.inputBg}
-            textColor={colors.text}
-          />
+            <QuantityStepper
+              value={quantity}
+              onChange={onQuantityChange}
+              onDecreaseAtMin={handleDecreaseAtMin}
+              fontSize={rs(15)}
+              iconSize={16}
+              borderColor={colors.border}
+              backgroundColor={colors.inputBg}
+              textColor={colors.text}
+            />
+          </View>
         </View>
       </View>
+
+      {showBogoSplit ? (
+        <View style={[styles.cartItem, styles.cartFreeItem]}>
+          <View
+            style={[
+              styles.cartImageWrap,
+              { backgroundColor: colors.inputBg, opacity: 0.85 },
+            ]}>
+            <Image
+              source={{ uri: imageUri }}
+              style={styles.cartImage}
+              contentFit="cover"
+              transition={200}
+            />
+          </View>
+          <View style={styles.cartContent}>
+            <Text
+              style={[styles.cartName, { color: colors.text, fontSize: fs(rs(16)), lineHeight: lh(16) }]}
+              numberOfLines={2}>
+              {product.name}
+            </Text>
+            <Text
+              style={[styles.priceChannel, { color: colors.primary, fontSize: fs(rs(9)), fontWeight: '700' }]}
+              numberOfLines={1}>
+              {t('cart.bogoFree', {
+                buy: product.promotion?.buyQty ?? 1,
+                get: product.promotion?.getQty ?? 1,
+              })}
+              {` · ×${freeQty}`}
+            </Text>
+            <View style={styles.cartBottomRow}>
+              <Text style={[styles.cartPrice, { color: colors.primary, fontSize: rs(16) }]}>
+                {t('cart.bogoFreePrice')}
+              </Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
     </Animated.View>
   );
 }
@@ -738,6 +782,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     paddingVertical: 14,
+  },
+  cartFreeItem: {
+    paddingTop: 0,
+    marginTop: -4,
+    opacity: 0.98,
   },
   cartImageWrap: {
     width: 68,

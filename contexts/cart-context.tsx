@@ -7,7 +7,6 @@ import {
   isDeliveryCartProduct,
 } from '@/services/delivery-fee-api';
 import type { Product } from '@/types/product';
-import { qtyForBogoAdd } from '@/lib/product-family';
 import { lineTotalForQty, unitPriceForQty } from '@/types/product';
 
 const CART_KEY = 'qr-app-cart';
@@ -197,23 +196,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
 
       let shouldSyncFee = false;
-      /** Buy X Get Y: first add unlocks one free cycle (Buy 1 Get 1 → qty 2). */
-      const addQty = qtyForBogoAdd(product, quantity);
-      const stockCap =
-        product.stock == null
-          ? addQty
-          : Math.min(addQty, Math.max(0, Math.floor(Number(product.stock) || 0)));
-      if (stockCap <= 0) {
-        return;
-      }
+      const addQty = Math.max(1, Math.floor(Number(quantity) || 1));
 
       setItems((current) => {
         const existing = current.find(
           (item) => String(item.product.id) === String(product.id),
         );
         const nextQty = existing
-          ? existing.quantity + stockCap
-          : stockCap;
+          ? existing.quantity + addQty
+          : addQty;
         const capped =
           product.stock == null
             ? nextQty

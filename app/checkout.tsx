@@ -52,6 +52,7 @@ import {
 import { openStoreReviewPage, shouldAutoPromptStoreRating } from '@/services/store-review';
 import { uploadPaymentSlip } from '@/services/upload-api';
 import { formatAddressLine } from '@/types/address';
+import { bogoCartSplit } from '@/lib/product-promotion';
 import { formatPrice, lineTotalForQty, unitPriceForQty } from '@/types/product';
 import { hapticSuccess } from '@/utils/haptics';
 import { isLiquidUiEnabled } from '@/utils/liquid-ui';
@@ -578,25 +579,60 @@ export default function CheckoutScreen() {
           {checkoutItems.map((item) => {
             const unit = unitPriceForQty(item.product, item.quantity);
             const lineTotal = lineTotalForQty(item.product, item.quantity);
+            const { paidQty, freeQty } = bogoCartSplit(
+              item.quantity,
+              item.product.promotion,
+            );
+            const showBogo = item.product.promotion?.kind === 'bogo' && freeQty > 0;
 
             return (
-              <View
-                key={item.product.id}
-                style={[styles.summaryLine, { borderBottomColor: colors.border }]}>
-                <View style={styles.summaryLineTop}>
-                  <Text
-                    style={[styles.summaryLineName, { color: colors.text, fontSize: fs(15), lineHeight: lh(15) }]}
-                    numberOfLines={2}>
-                    {item.product.name}
-                  </Text>
-                  <Text
-                    style={[styles.summaryLineTotal, { color: colors.primary, fontSize: fs(15), lineHeight: lh(15) }]}>
-                    {formatPrice(lineTotal)}
+              <View key={item.product.id}>
+                <View
+                  style={[styles.summaryLine, { borderBottomColor: colors.border }]}>
+                  <View style={styles.summaryLineTop}>
+                    <Text
+                      style={[styles.summaryLineName, { color: colors.text, fontSize: fs(15), lineHeight: lh(15) }]}
+                      numberOfLines={2}>
+                      {item.product.name}
+                    </Text>
+                    <Text
+                      style={[styles.summaryLineTotal, { color: colors.primary, fontSize: fs(15), lineHeight: lh(15) }]}>
+                      {formatPrice(lineTotal)}
+                    </Text>
+                  </View>
+                  <Text style={[styles.summaryLineMeta, { color: colors.textMuted, fontSize: fs(13), lineHeight: lh(13) }]}>
+                    {showBogo
+                      ? `${t('cart.bogoPaid', { n: paidQty })} · ${formatPrice(unit)}`
+                      : `${t('orderDetail.qty')}: ${item.quantity} × ${formatPrice(unit)}`}
                   </Text>
                 </View>
-                <Text style={[styles.summaryLineMeta, { color: colors.textMuted, fontSize: fs(13), lineHeight: lh(13) }]}>
-                  {t('orderDetail.qty')}: {item.quantity} × {formatPrice(unit)}
-                </Text>
+                {showBogo ? (
+                  <View
+                    style={[styles.summaryLine, { borderBottomColor: colors.border }]}>
+                    <View style={styles.summaryLineTop}>
+                      <Text
+                        style={[styles.summaryLineName, { color: colors.text, fontSize: fs(15), lineHeight: lh(15) }]}
+                        numberOfLines={2}>
+                        {item.product.name}
+                      </Text>
+                      <Text
+                        style={[styles.summaryLineTotal, { color: colors.primary, fontSize: fs(15), lineHeight: lh(15) }]}>
+                        {t('cart.bogoFreePrice')}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.summaryLineMeta,
+                        { color: colors.primary, fontSize: fs(13), lineHeight: lh(13), fontWeight: '600' },
+                      ]}>
+                      {t('cart.bogoFree', {
+                        buy: item.product.promotion?.buyQty ?? 1,
+                        get: item.product.promotion?.getQty ?? 1,
+                      })}
+                      {` · ×${freeQty}`}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             );
           })}

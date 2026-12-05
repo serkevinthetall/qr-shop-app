@@ -27,7 +27,7 @@ import { fetchProductById } from '@/services/product-api';
 import { setPendingChatProduct } from '@/services/chat-pending';
 import { getProductPreview, rememberProductPreview } from '@/services/product-preview-cache';
 import type { Product } from '@/types/product';
-import { bogoSuggestedQty, payableQty } from '@/lib/product-promotion';
+import { payableQty } from '@/lib/product-promotion';
 import {
   compareAtForQty,
   formatPrice,
@@ -116,23 +116,6 @@ export default function ProductDetailScreen() {
   useEffect(() => {
     languageRef.current = language;
   }, [language]);
-
-  /** Unlock one Buy X Get Y cycle when opening a BOGO product. */
-  useEffect(() => {
-    if (!product?.promotion || product.promotion.kind !== 'bogo') return;
-    const cycle = bogoSuggestedQty(1, product.promotion);
-    const stockCap =
-      product.stock == null
-        ? cycle
-        : Math.min(cycle, Math.max(1, Math.floor(Number(product.stock) || 0)));
-    setQuantity((prev) => (prev < stockCap ? stockCap : prev));
-  }, [
-    product?.id,
-    product?.promotion?.kind,
-    product?.promotion?.buyQty,
-    product?.promotion?.getQty,
-    product?.stock,
-  ]);
 
   const loadProduct = useCallback(
     async (options?: { silent?: boolean }) => {

@@ -125,13 +125,16 @@ export function bogoCycleQty(promo?: ProductPromotion | null): number | null {
   return Math.max(1, p.buyQty ?? 1) + Math.max(1, p.getQty ?? 1);
 }
 
-/** Suggested cart qty so the first free unit unlocks. */
-export function bogoSuggestedQty(
-  requested: number,
+/**
+ * Split cart qty into paid vs free for Buy X Get Y display.
+ * Buy 1 Get 1 @ qty 2 → paid 1, free 1.
+ */
+export function bogoCartSplit(
+  qty: number,
   promo?: ProductPromotion | null,
-): number {
-  const want = Math.max(1, Math.floor(Number(requested) || 1));
-  const cycle = bogoCycleQty(promo);
-  if (cycle == null) return want;
-  return Math.max(want, cycle);
+  onWholesale = false,
+): { paidQty: number; freeQty: number } {
+  const n = Math.max(0, Math.floor(qty));
+  const paid = payableQty(n, promo, onWholesale);
+  return { paidQty: paid, freeQty: Math.max(0, n - paid) };
 }

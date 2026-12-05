@@ -1,8 +1,4 @@
-import {
-  bogoSuggestedQty,
-  promotionBadge,
-  type ProductPromotion,
-} from '@/lib/product-promotion';
+import { promotionBadge, type ProductPromotion } from '@/lib/product-promotion';
 import type { Product } from '@/types/product';
 
 function familyKey(p: Product): string {
@@ -103,9 +99,4 @@ export function collapseVariantsForGrid(products: Product[]): Product[] {
       deal.badge || rep.ribbon?.name,
     );
   });
-}
-
-/** First add for a BOGO should unlock one free cycle (Buy 1 Get 1 → qty 2). */
-export function qtyForBogoAdd(product: Product, requested = 1): number {
-  return bogoSuggestedQty(requested, product.promotion);
 }
