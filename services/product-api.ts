@@ -8,6 +8,7 @@ import {
   unwrapPlatformData,
 } from '@/services/platform-envelope';
 import { parseProductFoodInfo } from '@/lib/product-food-info';
+import { collapseVariantsForGrid } from '@/lib/product-family';
 import {
   normalizePromotion,
   promotionBadge,
@@ -81,11 +82,14 @@ function mapAppProduct(row: MallRow): Product {
       ? priceB2cKs
       : priceKs;
 
+  const templateId = row.templateId ? String(row.templateId) : undefined;
+
   return {
     id,
     productId: productId || undefined,
     shopId: shopId || undefined,
     shopName: shopName || undefined,
+    templateId,
     name,
     list_price: listPrice,
     priceB2cKs,
@@ -171,7 +175,7 @@ async function fetchAppCatalogPage(params: {
     throw new Error(platformErrorMessage(data, getApiFallbackMessage('loadProducts')));
   }
   const payload = unwrapPlatformData<unknown>(data);
-  return catalogRows(payload).map(mapAppProduct);
+  return collapseVariantsForGrid(catalogRows(payload).map(mapAppProduct));
 }
 
 export async function fetchProducts(

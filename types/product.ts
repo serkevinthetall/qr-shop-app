@@ -26,6 +26,8 @@ export type Product = {
   productId?: string;
   shopId?: string;
   shopName?: string;
+  /** Variant family id — siblings share this. */
+  templateId?: string;
   name: string;
   list_price: number;
   /** Retail unit when API also exposes wholesale for this viewer. */
