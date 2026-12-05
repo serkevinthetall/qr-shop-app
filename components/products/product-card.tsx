@@ -22,7 +22,7 @@ import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
-import { bogoCartSplit } from '@/lib/product-promotion';
+import { bogoCartSplit, productPromotionOf } from '@/lib/product-promotion';
 import type { Product } from '@/types/product';
 import {
   compareAtForQty,
@@ -475,8 +475,9 @@ export function CartLineItem({
   const lineTotal = lineTotalForQty(product, quantity);
   const channelLabel = priceChannelLabel(product, t, quantity);
   const qtyHint = wholesaleQtyHint(product, quantity, t);
-  const { paidQty, freeQty } = bogoCartSplit(quantity, product.promotion);
-  const showBogoSplit = product.promotion?.kind === 'bogo' && freeQty > 0;
+  const promo = productPromotionOf(product);
+  const { paidQty, freeQty } = bogoCartSplit(quantity, promo);
+  const showBogoSplit = promo.kind === 'bogo' && freeQty > 0;
 
   const animateAndRemove = () => {
     Animated.timing(opacity, {
@@ -581,8 +582,8 @@ export function CartLineItem({
               style={[styles.priceChannel, { color: colors.primary, fontSize: fs(rs(9)), fontWeight: '700' }]}
               numberOfLines={1}>
               {t('cart.bogoFree', {
-                buy: product.promotion?.buyQty ?? 1,
-                get: product.promotion?.getQty ?? 1,
+                buy: promo.buyQty ?? 1,
+                get: promo.getQty ?? 1,
               })}
               {` · ×${freeQty}`}
             </Text>

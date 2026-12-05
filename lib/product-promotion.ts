@@ -98,9 +98,34 @@ export function promotionBadge(promo?: ProductPromotion | null): string | undefi
   return undefined;
 }
 
+/** Parse "Buy 2 Get 1" style ribbons when structured promotion is missing. */
+export function promotionFromBadge(badge?: string | null): ProductPromotion {
+  const m = String(badge || '')
+    .trim()
+    .match(/^buy\s+(\d+)\s+get\s+(\d+)$/i);
+  if (!m) return { kind: 'none' };
+  return normalizePromotion({
+    kind: 'bogo',
+    buyQty: Math.max(1, Math.floor(Number(m[1]) || 1)),
+    getQty: Math.max(1, Math.floor(Number(m[2]) || 1)),
+  });
+}
+
+/** Prefer product.promotion; fall back to Buy X Get Y ribbon text. */
+export function productPromotionOf(p: {
+  promotion?: ProductPromotion | null;
+  ribbon?: { name?: string | null } | null;
+}): ProductPromotion {
+  if (p.promotion && p.promotion.kind && p.promotion.kind !== 'none') {
+    return normalizePromotion(p.promotion);
+  }
+  return promotionFromBadge(p.ribbon?.name);
+}
+
 /**
  * How many units the buyer pays for under Buy X Get Y (retail only).
- * Buy 2 Get 1: qty 3 → pay 2; qty 5 → pay 4.
+ * Buy 2 Get 1 (get < buy): every 2 units, 1 is free → qty 2 pay 1; qty 4 pay 2.
+ * Buy 1 Get 1 (get >= buy): extra free units → qty 2 pay 1; qty 4 pay 2.
  */
 export function payableQty(
   qty: number,
@@ -112,21 +137,28 @@ export function payableQty(
   if (p.kind !== 'bogo' || !isPromotionLive(p) || onWholesale) return n;
   const buy = Math.max(1, p.buyQty ?? 1);
   const get = Math.max(1, p.getQty ?? 1);
+  if (get < buy) {
+    const free = Math.floor(n / buy) * get;
+    return Math.max(0, n - free);
+  }
   const cycle = buy + get;
   const fullCycles = Math.floor(n / cycle);
   const rem = n % cycle;
   return fullCycles * buy + Math.min(rem, buy);
 }
 
-/** Units for one full Buy X Get Y cycle (Buy 1 Get 1 → 2). */
+/** Units to unlock one free batch (Buy 2 Get 1 → 2; Buy 1 Get 1 → 2). */
 export function bogoCycleQty(promo?: ProductPromotion | null): number | null {
   const p = normalizePromotion(promo);
   if (p.kind !== 'bogo' || !isPromotionLive(p)) return null;
-  return Math.max(1, p.buyQty ?? 1) + Math.max(1, p.getQty ?? 1);
+  const buy = Math.max(1, p.buyQty ?? 1);
+  const get = Math.max(1, p.getQty ?? 1);
+  return get < buy ? buy : buy + get;
 }
 
 /**
  * Split cart qty into paid vs free for Buy X Get Y display.
+ * Buy 2 Get 1 @ qty 2 → paid 1, free 1.
  * Buy 1 Get 1 @ qty 2 → paid 1, free 1.
  */
 export function bogoCartSplit(

@@ -52,7 +52,7 @@ import {
 import { openStoreReviewPage, shouldAutoPromptStoreRating } from '@/services/store-review';
 import { uploadPaymentSlip } from '@/services/upload-api';
 import { formatAddressLine } from '@/types/address';
-import { bogoCartSplit } from '@/lib/product-promotion';
+import { bogoCartSplit, productPromotionOf } from '@/lib/product-promotion';
 import { formatPrice, lineTotalForQty, unitPriceForQty } from '@/types/product';
 import { hapticSuccess } from '@/utils/haptics';
 import { isLiquidUiEnabled } from '@/utils/liquid-ui';
@@ -579,11 +579,9 @@ export default function CheckoutScreen() {
           {checkoutItems.map((item) => {
             const unit = unitPriceForQty(item.product, item.quantity);
             const lineTotal = lineTotalForQty(item.product, item.quantity);
-            const { paidQty, freeQty } = bogoCartSplit(
-              item.quantity,
-              item.product.promotion,
-            );
-            const showBogo = item.product.promotion?.kind === 'bogo' && freeQty > 0;
+            const promo = productPromotionOf(item.product);
+            const { paidQty, freeQty } = bogoCartSplit(item.quantity, promo);
+            const showBogo = promo.kind === 'bogo' && freeQty > 0;
 
             return (
               <View key={item.product.id}>
@@ -626,8 +624,8 @@ export default function CheckoutScreen() {
                         { color: colors.primary, fontSize: fs(13), lineHeight: lh(13), fontWeight: '600' },
                       ]}>
                       {t('cart.bogoFree', {
-                        buy: item.product.promotion?.buyQty ?? 1,
-                        get: item.product.promotion?.getQty ?? 1,
+                        buy: promo.buyQty ?? 1,
+                        get: promo.getQty ?? 1,
                       })}
                       {` · ×${freeQty}`}
                     </Text>

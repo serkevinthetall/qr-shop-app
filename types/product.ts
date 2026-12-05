@@ -2,6 +2,7 @@ import { getApiBaseUrl } from '@/constants/api';
 import type { ProductFoodInfo } from '@/lib/product-food-info';
 import {
   payableQty,
+  productPromotionOf,
   type ProductPromotion,
 } from '@/lib/product-promotion';
 import { resolvePlatformMediaUrl } from '@/services/platform-envelope';
@@ -163,7 +164,11 @@ function onWholesaleAtQty(product: PricedProduct, qty: number): boolean {
 export function lineTotalForQty(product: PricedProduct, qty: number): number {
   const q = Math.max(0, Math.floor(Number(qty) || 0));
   const unit = unitPriceForQty(product, Math.max(1, q));
-  const pay = payableQty(q, product.promotion, onWholesaleAtQty(product, Math.max(1, q)));
+  const pay = payableQty(
+    q,
+    productPromotionOf(product),
+    onWholesaleAtQty(product, Math.max(1, q)),
+  );
   return unit * pay;
 }
 
