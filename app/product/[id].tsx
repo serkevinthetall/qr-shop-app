@@ -223,6 +223,13 @@ export default function ProductDetailScreen() {
     if (!product) {
       return;
     }
+    /** Pyramid: App catalog is sellOnApp only; still block OOS / canOrder false. */
+    if (product.canOrder === false) {
+      return;
+    }
+    if (product.stock != null && Number(product.stock) <= 0) {
+      return;
+    }
 
     Keyboard.dismiss();
     hapticSuccess();
