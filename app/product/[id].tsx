@@ -27,12 +27,10 @@ import { fetchProductById } from '@/services/product-api';
 import { setPendingChatProduct } from '@/services/chat-pending';
 import { getProductPreview, rememberProductPreview } from '@/services/product-preview-cache';
 import type { Product } from '@/types/product';
-import { payableQty } from '@/lib/product-promotion';
 import {
   compareAtForQty,
   formatPrice,
   getProductImageUri,
-  lineTotalForQty,
   priceChannelLabel,
   unitPriceForQty,
   wholesaleQtyHint,
@@ -303,15 +301,9 @@ export default function ProductDetailScreen() {
   const { longDescription, internalNotes } = getProductDescriptionSections(product);
   const liquid = isLiquidUiEnabled();
   const unitPrice = unitPriceForQty(product, quantity);
-  const lineTotal = lineTotalForQty(product, quantity);
-  const payQty = payableQty(quantity, product.promotion, false);
   const compareAt = compareAtForQty(product, quantity);
   const channelLabel = priceChannelLabel(product, t, quantity);
   const qtyHint = wholesaleQtyHint(product, quantity, t);
-  const bogoHint =
-    product.promotion?.kind === 'bogo' && payQty < quantity
-      ? t('products.bogoPayHint', { pay: payQty, qty: quantity })
-      : null;
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: colors.background }]}
@@ -403,18 +395,6 @@ export default function ProductDetailScreen() {
               }}
               numberOfLines={1}>
               {formatPrice(compareAt)}
-            </Text>
-          ) : null}
-          {bogoHint ? (
-            <Text
-              style={{
-                color: colors.primary,
-                fontSize: fs(12),
-                fontWeight: '600',
-                marginTop: 6,
-              }}
-              numberOfLines={2}>
-              {bogoHint}
             </Text>
           ) : null}
           {qtyHint ? (
