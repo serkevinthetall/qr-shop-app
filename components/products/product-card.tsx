@@ -24,6 +24,7 @@ import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
 import type { Product } from '@/types/product';
 import {
+  compareAtForQty,
   formatPrice,
   getProductImageUri,
   priceChannelLabel,
@@ -257,6 +258,7 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
   const cartQty = useProductCartQty(product.id);
   const priceQty = Math.max(1, cartQty);
   const unitPrice = unitPriceForQty(product, priceQty);
+  const compareAt = compareAtForQty(product, priceQty);
   const channelLabel = priceChannelLabel(product, t, priceQty);
   const qtyHint = wholesaleQtyHint(product, priceQty, t);
 
@@ -324,6 +326,13 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
           <Text style={[styles.price, { color: colors.text, fontSize: rs(15) }]} numberOfLines={1}>
             {formatPrice(unitPrice)}
           </Text>
+          {compareAt != null ? (
+            <Text
+              style={[styles.priceStrike, { color: colors.textMuted, fontSize: fs(rs(11)) }]}
+              numberOfLines={1}>
+              {formatPrice(compareAt)}
+            </Text>
+          ) : null}
           {qtyHint ? (
             <Text
               style={[styles.priceHint, { color: colors.textMuted, fontSize: fs(rs(8)) }]}
@@ -356,6 +365,7 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
   const cartQty = useProductCartQty(product.id);
   const priceQty = Math.max(1, cartQty);
   const unitPrice = unitPriceForQty(product, priceQty);
+  const compareAt = compareAtForQty(product, priceQty);
   const channelLabel = priceChannelLabel(product, t, priceQty);
   const qtyHint = wholesaleQtyHint(product, priceQty, t);
 
@@ -418,6 +428,13 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
           <Text style={[styles.price, { color: colors.text, fontSize: rs(15) }]} numberOfLines={1}>
             {formatPrice(unitPrice)}
           </Text>
+          {compareAt != null ? (
+            <Text
+              style={[styles.priceStrike, { color: colors.textMuted, fontSize: fs(rs(11)) }]}
+              numberOfLines={1}>
+              {formatPrice(compareAt)}
+            </Text>
+          ) : null}
           {qtyHint ? (
             <Text
               style={[styles.priceHint, { color: colors.textMuted, fontSize: fs(rs(8)) }]}
@@ -609,6 +626,13 @@ const styles = StyleSheet.create({
   price: {
     flexShrink: 1,
     fontWeight: '700',
+  },
+  priceStrike: {
+    flexShrink: 1,
+    fontWeight: '500',
+    marginTop: 1,
+    textDecorationLine: 'line-through',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   plusOnly: {
     alignItems: 'center',

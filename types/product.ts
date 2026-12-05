@@ -41,7 +41,10 @@ export type Product = {
   image_1920?: string | false;
   write_date?: string | false;
   ribbon?: ProductRibbon | null;
+  /** Retail list price (kyats) for strikethrough when on deal. */
   compare_at?: number | null;
+  /** Wholesale list price (kyats) for strikethrough when on deal. */
+  compare_at_b2b?: number | null;
   /** Optional food information sheet when merchant enabled it. */
   foodInfo?: ProductFoodInfo;
 };
@@ -84,7 +87,12 @@ export function formatPrice(price: number) {
 
 type PricedProduct = Pick<
   Product,
-  'list_price' | 'priceB2cKs' | 'priceB2bKs' | 'wholesaleMinQty'
+  | 'list_price'
+  | 'priceB2cKs'
+  | 'priceB2bKs'
+  | 'wholesaleMinQty'
+  | 'compare_at'
+  | 'compare_at_b2b'
 >;
 
 export function retailKs(product: PricedProduct): number | null {
@@ -160,6 +168,33 @@ export function wholesaleQtyHint(
   const q = Math.max(0, Math.floor(Number(qty) || 0));
   if (q >= min) return t('products.wholesaleApplied', { n: min });
   return t('products.wholesaleBuyMore', { n: min });
+}
+
+/**
+ * List price to strikethrough for the active channel at this qty.
+ * Retail deal → compare_at; wholesale deal → compare_at_b2b.
+ */
+export function compareAtForQty(product: PricedProduct, qty: number): number | null {
+  const unit = unitPriceForQty(product, qty);
+  const wholesale = wholesaleKs(product);
+  const min = wholesaleMinQtyOf(product);
+  const q = Math.max(1, Math.floor(Number(qty) || 1));
+  const onWholesale =
+    wholesale != null && ((min != null && q >= min) || min == null);
+
+  if (onWholesale) {
+    const list =
+      product.compare_at_b2b != null && Number(product.compare_at_b2b) > 0
+        ? Math.floor(Number(product.compare_at_b2b))
+        : null;
+    return list != null && list > unit ? list : null;
+  }
+
+  const list =
+    product.compare_at != null && Number(product.compare_at) > 0
+      ? Math.floor(Number(product.compare_at))
+      : null;
+  return list != null && list > unit ? list : null;
 }
 
 function getImageVersion(writeDate?: string | false) {

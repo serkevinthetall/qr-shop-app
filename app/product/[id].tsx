@@ -28,6 +28,7 @@ import { setPendingChatProduct } from '@/services/chat-pending';
 import { getProductPreview, rememberProductPreview } from '@/services/product-preview-cache';
 import type { Product } from '@/types/product';
 import {
+  compareAtForQty,
   formatPrice,
   getProductImageUri,
   priceChannelLabel,
@@ -300,6 +301,7 @@ export default function ProductDetailScreen() {
   const { longDescription, internalNotes } = getProductDescriptionSections(product);
   const liquid = isLiquidUiEnabled();
   const unitPrice = unitPriceForQty(product, quantity);
+  const compareAt = compareAtForQty(product, quantity);
   const channelLabel = priceChannelLabel(product, t, quantity);
   const qtyHint = wholesaleQtyHint(product, quantity, t);
   return (
@@ -383,6 +385,18 @@ export default function ProductDetailScreen() {
           <Text style={[styles.price, { color: colors.primary, fontSize: fs(22) }]}>
             {formatPrice(unitPrice)}
           </Text>
+          {compareAt != null ? (
+            <Text
+              style={{
+                color: colors.textMuted,
+                fontSize: fs(14),
+                marginTop: 2,
+                textDecorationLine: 'line-through',
+              }}
+              numberOfLines={1}>
+              {formatPrice(compareAt)}
+            </Text>
+          ) : null}
           {qtyHint ? (
             <Text
               style={{

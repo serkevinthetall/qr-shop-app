@@ -37,11 +37,6 @@ function mapAppProduct(row: MallRow): Product {
   const badge = row.badge ? String(row.badge) : '';
   const stock =
     row.stock == null ? undefined : Math.max(0, Math.floor(Number(row.stock) || 0));
-  const compareAtKs =
-    row.compareAtKs != null && Number(row.compareAtKs) > 0
-      ? Number(row.compareAtKs)
-      : null;
-
   const priceB2cKs =
     row.priceB2cKs != null && Number(row.priceB2cKs) > 0
       ? Number(row.priceB2cKs)
@@ -49,6 +44,18 @@ function mapAppProduct(row: MallRow): Product {
   const priceB2bKs =
     row.priceB2bKs != null && Number(row.priceB2bKs) > 0
       ? Number(row.priceB2bKs)
+      : null;
+  const compareAtKs =
+    row.compareAtKs != null &&
+    Number(row.compareAtKs) > 0 &&
+    (priceB2cKs == null || Number(row.compareAtKs) > priceB2cKs)
+      ? Number(row.compareAtKs)
+      : null;
+  const compareAtB2bKs =
+    row.compareAtB2bKs != null &&
+    Number(row.compareAtB2bKs) > 0 &&
+    (priceB2bKs == null || Number(row.compareAtB2bKs) > priceB2bKs)
+      ? Number(row.compareAtB2bKs)
       : null;
   const wholesaleMinQty =
     row.wholesaleMinQty != null && Number(row.wholesaleMinQty) > 1
@@ -88,6 +95,7 @@ function mapAppProduct(row: MallRow): Product {
         }
       : null,
     compare_at: compareAtKs,
+    compare_at_b2b: compareAtB2bKs,
     /** Prefer structured foodInfo; also accept foodInfoJson string from older payloads. */
     foodInfo:
       parseProductFoodInfo(row.foodInfo) ||
