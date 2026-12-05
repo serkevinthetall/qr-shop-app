@@ -4,7 +4,14 @@ import type { Product } from '@/types/product';
 function familyKey(p: Product): string {
   const tid = String(p.templateId || '').trim();
   const shop = String(p.shopId || '').trim() || '_';
-  return tid ? `tmpl:${shop}:${tid}` : `solo:${p.id}`;
+  if (tid) return `tmpl:${shop}:${tid}`;
+  /**
+   * Until app catalog always sends templateId, merge same-shop same-name
+   * rows so a sibling Buy X Get Y badge is not lost on the cheapest SKU.
+   */
+  const name = String(p.name || '').trim().toLowerCase();
+  if (name) return `name:${shop}:${name}`;
+  return `solo:${p.id}`;
 }
 
 function dealFromMembers(members: Product[]): {
