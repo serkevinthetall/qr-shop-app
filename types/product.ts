@@ -1,8 +1,13 @@
 import { getApiBaseUrl } from '@/constants/api';
 import type { ProductFoodInfo } from '@/lib/product-food-info';
+import {
+  payableQty,
+  type ProductPromotion,
+} from '@/lib/product-promotion';
 import { resolvePlatformMediaUrl } from '@/services/platform-envelope';
 
 export type { ProductFoodInfo };
+export type { ProductPromotion };
 
 export type CategoryRef = [string, string] | false;
 
@@ -45,6 +50,8 @@ export type Product = {
   compare_at?: number | null;
   /** Wholesale list price (kyats) for strikethrough when on deal. */
   compare_at_b2b?: number | null;
+  /** Live deal from Platform (BOGO / % / Ks off). */
+  promotion?: ProductPromotion | null;
   /** Optional food information sheet when merchant enabled it. */
   foodInfo?: ProductFoodInfo;
 };
@@ -93,6 +100,7 @@ type PricedProduct = Pick<
   | 'wholesaleMinQty'
   | 'compare_at'
   | 'compare_at_b2b'
+  | 'promotion'
 >;
 
 export function retailKs(product: PricedProduct): number | null {
@@ -135,6 +143,26 @@ export function unitPriceForQty(product: PricedProduct, qty: number): number {
   if (wholesale != null && min == null) return wholesale;
   if (retail != null) return retail;
   return wholesale ?? Math.max(0, Math.floor(product.list_price || 0));
+}
+
+function onWholesaleAtQty(product: PricedProduct, qty: number): boolean {
+  const wholesale = wholesaleKs(product);
+  const min = wholesaleMinQtyOf(product);
+  const q = Math.max(1, Math.floor(Number(qty) || 1));
+  if (wholesale == null) return false;
+  if (min != null) return q >= min;
+  return true;
+}
+
+/**
+ * Merchandise line total after Buy X Get Y (pay for fewer units).
+ * % / Ks off are already baked into the unit price.
+ */
+export function lineTotalForQty(product: PricedProduct, qty: number): number {
+  const q = Math.max(0, Math.floor(Number(qty) || 0));
+  const unit = unitPriceForQty(product, Math.max(1, q));
+  const pay = payableQty(q, product.promotion, onWholesaleAtQty(product, Math.max(1, q)));
+  return unit * pay;
 }
 
 /** Active channel label for the current qty. */

@@ -7,7 +7,7 @@ import {
   isDeliveryCartProduct,
 } from '@/services/delivery-fee-api';
 import type { Product } from '@/types/product';
-import { unitPriceForQty } from '@/types/product';
+import { lineTotalForQty, unitPriceForQty } from '@/types/product';
 
 const CART_KEY = 'qr-app-cart';
 
@@ -304,7 +304,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           (updated.list_price === item.product.list_price &&
             updated.priceB2cKs === item.product.priceB2cKs &&
             updated.priceB2bKs === item.product.priceB2bKs &&
-            updated.wholesaleMinQty === item.product.wholesaleMinQty)
+            updated.wholesaleMinQty === item.product.wholesaleMinQty &&
+            updated.compare_at === item.product.compare_at &&
+            updated.compare_at_b2b === item.product.compare_at_b2b &&
+            updated.ribbon?.name === item.product.ribbon?.name &&
+            JSON.stringify(updated.promotion ?? null) ===
+              JSON.stringify(item.product.promotion ?? null))
         ) {
           return item;
         }
@@ -318,6 +323,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             priceB2cKs: updated.priceB2cKs,
             priceB2bKs: updated.priceB2bKs,
             wholesaleMinQty: updated.wholesaleMinQty,
+            compare_at: updated.compare_at,
+            compare_at_b2b: updated.compare_at_b2b,
+            ribbon: updated.ribbon,
+            promotion: updated.promotion,
           },
         };
       });
@@ -351,7 +360,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       group.items.push(item);
       group.itemCount += item.quantity;
-      group.subtotal += unitPriceForQty(item.product, item.quantity) * item.quantity;
+      group.subtotal += lineTotalForQty(item.product, item.quantity);
     }
     return order.map((id) => map.get(id)!);
   }, [productItems]);
@@ -370,7 +379,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (isDeliveryCartProduct(item.product)) {
           return sum + item.product.list_price * item.quantity;
         }
-        return sum + unitPriceForQty(item.product, item.quantity) * item.quantity;
+        return sum + lineTotalForQty(item.product, item.quantity);
       }, 0),
     [items],
   );

@@ -28,6 +28,7 @@ import {
   formatPrice,
   getProductImageUri,
   priceChannelLabel,
+  lineTotalForQty,
   unitPriceForQty,
   wholesaleQtyHint,
 } from '@/types/product';
@@ -471,6 +472,7 @@ export function CartLineItem({
   const imageUri = getProductImageUri(product);
   const opacity = useRef(new Animated.Value(1)).current;
   const unitPrice = unitPriceForQty(product, quantity);
+  const lineTotal = lineTotalForQty(product, quantity);
   const channelLabel = priceChannelLabel(product, t, quantity);
   const qtyHint = wholesaleQtyHint(product, quantity, t);
 
@@ -533,7 +535,7 @@ export function CartLineItem({
 
         <View style={styles.cartBottomRow}>
           <Text style={[styles.cartPrice, { color: colors.primary, fontSize: rs(16) }]}>
-            {formatPrice(unitPrice * quantity)}
+            {formatPrice(lineTotal)}
           </Text>
 
           <QuantityStepper

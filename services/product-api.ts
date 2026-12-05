@@ -9,6 +9,11 @@ import {
 } from '@/services/platform-envelope';
 import { parseProductFoodInfo } from '@/lib/product-food-info';
 import {
+  normalizePromotion,
+  promotionBadge,
+  type ProductPromotion,
+} from '@/lib/product-promotion';
+import {
   JUST_FOR_YOU,
   type Category,
   type CategorySelection,
@@ -34,7 +39,16 @@ function mapAppProduct(row: MallRow): Product {
     getApiBaseUrl(),
     String(row.imageUrl || ''),
   );
-  const badge = row.badge ? String(row.badge) : '';
+  const promotionRaw =
+    row.promotion && typeof row.promotion === 'object' && !Array.isArray(row.promotion)
+      ? normalizePromotion(row.promotion as ProductPromotion)
+      : null;
+  const promotion =
+    promotionRaw && promotionRaw.kind !== 'none' ? promotionRaw : null;
+  const badge =
+    (row.badge ? String(row.badge) : '') ||
+    promotionBadge(promotion) ||
+    '';
   const stock =
     row.stock == null ? undefined : Math.max(0, Math.floor(Number(row.stock) || 0));
   const priceB2cKs =
@@ -96,6 +110,7 @@ function mapAppProduct(row: MallRow): Product {
       : null,
     compare_at: compareAtKs,
     compare_at_b2b: compareAtB2bKs,
+    promotion,
     /** Prefer structured foodInfo; also accept foodInfoJson string from older payloads. */
     foodInfo:
       parseProductFoodInfo(row.foodInfo) ||

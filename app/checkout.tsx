@@ -52,7 +52,7 @@ import {
 import { openStoreReviewPage, shouldAutoPromptStoreRating } from '@/services/store-review';
 import { uploadPaymentSlip } from '@/services/upload-api';
 import { formatAddressLine } from '@/types/address';
-import { formatPrice, unitPriceForQty } from '@/types/product';
+import { formatPrice, lineTotalForQty, unitPriceForQty } from '@/types/product';
 import { hapticSuccess } from '@/utils/haptics';
 import { isLiquidUiEnabled } from '@/utils/liquid-ui';
 
@@ -112,7 +112,7 @@ export default function CheckoutScreen() {
 
   const displayTotal = useMemo(() => {
     const productsTotal = checkoutItems.reduce(
-      (sum, item) => sum + unitPriceForQty(item.product, item.quantity) * item.quantity,
+      (sum, item) => sum + lineTotalForQty(item.product, item.quantity),
       0,
     );
     const fee = fulfillmentMethod === 'pickup' || fulfillmentClosed ? 0 : quotedFeeKs;
@@ -577,7 +577,7 @@ export default function CheckoutScreen() {
 
           {checkoutItems.map((item) => {
             const unit = unitPriceForQty(item.product, item.quantity);
-            const lineTotal = unit * item.quantity;
+            const lineTotal = lineTotalForQty(item.product, item.quantity);
 
             return (
               <View
