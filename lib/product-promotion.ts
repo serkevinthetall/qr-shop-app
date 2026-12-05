@@ -117,3 +117,21 @@ export function payableQty(
   const rem = n % cycle;
   return fullCycles * buy + Math.min(rem, buy);
 }
+
+/** Units for one full Buy X Get Y cycle (Buy 1 Get 1 → 2). */
+export function bogoCycleQty(promo?: ProductPromotion | null): number | null {
+  const p = normalizePromotion(promo);
+  if (p.kind !== 'bogo' || !isPromotionLive(p)) return null;
+  return Math.max(1, p.buyQty ?? 1) + Math.max(1, p.getQty ?? 1);
+}
+
+/** Suggested cart qty so the first free unit unlocks. */
+export function bogoSuggestedQty(
+  requested: number,
+  promo?: ProductPromotion | null,
+): number {
+  const want = Math.max(1, Math.floor(Number(requested) || 1));
+  const cycle = bogoCycleQty(promo);
+  if (cycle == null) return want;
+  return Math.max(want, cycle);
+}

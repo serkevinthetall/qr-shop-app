@@ -1,4 +1,8 @@
-import { promotionBadge, type ProductPromotion } from '@/lib/product-promotion';
+import {
+  bogoSuggestedQty,
+  promotionBadge,
+  type ProductPromotion,
+} from '@/lib/product-promotion';
 import type { Product } from '@/types/product';
 
 function familyKey(p: Product): string {
@@ -17,14 +21,16 @@ function familyKey(p: Product): string {
 function dealFromMembers(members: Product[]): {
   badge?: string;
   promotion?: ProductPromotion | null;
+  owner?: Product;
 } {
   let bestBadge: string | undefined;
   let bestPromo: ProductPromotion | null | undefined;
+  let bestOwner: Product | undefined;
   let bestScore = -1;
   for (const m of members) {
     const fromPromo = promotionBadge(m.promotion);
     const badge = (fromPromo || m.ribbon?.name || '').trim();
-    if (!badge) continue;
+    if (!badge && !m.promotion) continue;
     const kind = m.promotion?.kind;
     let score = 1;
     if (kind === 'bogo') score = 4;
@@ -34,11 +40,12 @@ function dealFromMembers(members: Product[]): {
     }
     if (score > bestScore) {
       bestScore = score;
-      bestBadge = badge;
+      bestBadge = badge || fromPromo;
       bestPromo = m.promotion;
+      bestOwner = m.promotion?.kind && m.promotion.kind !== 'none' ? m : undefined;
     }
   }
-  return { badge: bestBadge, promotion: bestPromo };
+  return { badge: bestBadge, promotion: bestPromo, owner: bestOwner };
 }
 
 function withRibbon(product: Product, badge?: string): Product {
@@ -58,7 +65,7 @@ function withRibbon(product: Product, badge?: string): Product {
 
 /**
  * One card per variant family (same as Marketplace grid).
- * Cheapest retail SKU is the rep; deal badge lifts from any sibling (Buy X Get Y).
+ * Prefer the SKU that owns Buy X Get Y so add-to-cart hits the correct productId.
  */
 export function collapseVariantsForGrid(products: Product[]): Product[] {
   const order: string[] = [];
@@ -75,23 +82,11 @@ export function collapseVariantsForGrid(products: Product[]): Product[] {
 
   return order.map((key) => {
     const members = buckets.get(key)!;
-    if (members.length === 1) {
-      const only = members[0]!;
-      const deal = dealFromMembers(members);
-      return withRibbon(
-        {
-          ...only,
-          promotion: deal.promotion ?? only.promotion,
-        },
-        deal.badge || only.ribbon?.name,
-      );
-    }
-
+    const deal = dealFromMembers(members);
     const byPrice = [...members].sort(
       (a, b) => (a.list_price || 0) - (b.list_price || 0),
     );
-    const rep = byPrice[0] ?? members[0]!;
-    const deal = dealFromMembers(members);
+    const rep = deal.owner ?? byPrice[0] ?? members[0]!;
     const stockSum = members.reduce(
       (s, m) => s + (m.stock == null ? 0 : Math.max(0, Number(m.stock) || 0)),
       0,
@@ -101,11 +96,16 @@ export function collapseVariantsForGrid(products: Product[]): Product[] {
     return withRibbon(
       {
         ...rep,
-        stock: anyUnknown ? undefined : stockSum,
+        stock: members.length > 1 ? (anyUnknown ? undefined : stockSum) : rep.stock,
         canOrder: members.some((m) => m.canOrder !== false),
         promotion: deal.promotion ?? rep.promotion,
       },
       deal.badge || rep.ribbon?.name,
     );
   });
+}
+
+/** First add for a BOGO should unlock one free cycle (Buy 1 Get 1 → qty 2). */
+export function qtyForBogoAdd(product: Product, requested = 1): number {
+  return bogoSuggestedQty(requested, product.promotion);
 }

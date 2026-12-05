@@ -161,6 +161,7 @@ const en: TranslationTree = {
     wholesale: 'Wholesale',
     wholesaleAndAbove: 'Wholesale · {n} and above',
     wholesaleBuyMore: 'Please buy {n} and above for the wholesale price.',
+    bogoPayHint: 'Deal · pay for {pay} of {qty}',
     wholesaleApplied: 'Wholesale price applied ({n} and above).',
   },
   orderDetail: {
@@ -744,6 +745,7 @@ const my: TranslationTree = {
     wholesale: 'လက်ကား',
     wholesaleAndAbove: 'လက်ကား {n} ခုနှင့်အထက်',
     wholesaleBuyMore: 'လက်ကားစျေးရရန် {n} ခုနှင့်အထက် ဝယ်ပါ။',
+    bogoPayHint: 'ပရိုမိုးရှင်း · {qty} ခုတွင် {pay} ခုသာ ပေးချေရမည်',
     wholesaleApplied: 'လက်ကားစျေး သက်ရောက်နေသည် ({n} ခုနှင့်အထက်)။',
   },
   orderDetail: {
