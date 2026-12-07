@@ -156,7 +156,7 @@ export function ProductQuickViewModal({ product, onClose }: Props) {
             <Image
               source={{ uri: getProductImageUri(product) }}
               style={styles.image}
-              contentFit="cover"
+              contentFit="contain"
               transition={150}
             />
             {product.ribbon ? <ProductRibbonBadge ribbon={product.ribbon} /> : null}
@@ -433,8 +433,11 @@ const styles = StyleSheet.create({
   },
   imageWrap: {
     width: '100%',
-    aspectRatio: 1.15,
-    maxHeight: 280,
+    minHeight: 180,
+    maxHeight: 320,
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   image: {
     width: '100%',
