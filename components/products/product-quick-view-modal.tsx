@@ -390,6 +390,8 @@ export function ProductQuickViewModal({ product, onClose }: Props) {
                 icon="cart"
                 onPress={handleAddToCart}
                 disabled={!orderable}
+                buttonColor={colors.primary}
+                textColor={colors.onPrimary}
                 style={styles.addBtn}
                 contentStyle={{ height: 48 }}
                 labelStyle={{ fontSize: fs(13), fontWeight: '700' }}>
