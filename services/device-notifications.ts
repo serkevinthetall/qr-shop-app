@@ -267,7 +267,7 @@ function routeFromNotificationData(data: Record<string, unknown> | undefined) {
     return `/order/${encodeURIComponent(String(data.orderId))}`;
   }
 
-  if (data.type === 'coupon') {
+  if (data.type === 'coupon' || data.type === 'announcement' || data.kind === 'announcement') {
     return '/notifications';
   }
 

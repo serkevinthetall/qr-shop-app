@@ -13,6 +13,9 @@ export type AppNotification = {
   type?: 'product' | 'coupon' | 'message' | 'order' | 'announcement' | string;
   title?: string;
   body?: string;
+  /** Myanmar copy from Platform when present. */
+  title_my?: string;
+  body_my?: string;
   product_id?: string;
   product_name?: string;
   ribbon_name?: string;
@@ -27,6 +30,22 @@ export type AppNotification = {
   date?: string;
   create_date?: string;
 };
+
+/** Prefer Myanmar fields when the app language is `my`. */
+export function localizedNotificationText(
+  item: AppNotification,
+  language: string,
+): { title?: string; body?: string } {
+  const useMy = String(language || '').toLowerCase().startsWith('my');
+  return {
+    title: useMy
+      ? item.title_my?.trim() || item.title?.trim()
+      : item.title?.trim() || item.title_my?.trim(),
+    body: useMy
+      ? item.body_my?.trim() || item.body?.trim()
+      : item.body?.trim() || item.body_my?.trim(),
+  };
+}
 
 type NotificationsPayload = {
   notifications?: AppNotification[];

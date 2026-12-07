@@ -15,12 +15,15 @@ import {
 } from '@/services/device-notifications';
 import {
   fetchNotifications,
+  localizedNotificationText,
   notificationDateToMs,
   registerPushToken,
   type AppNotification,
 } from '@/services/notification-api';
 
 function describeNotification(item: AppNotification, language: Language) {
+  const localized = localizedNotificationText(item, language);
+
   if (item.type === 'product') {
     const ribbon = item.ribbon_name?.trim() || translate(language, 'notifications.newProductTitle');
 
@@ -32,27 +35,32 @@ function describeNotification(item: AppNotification, language: Language) {
 
   if (item.type === 'message') {
     return {
-      title: item.title?.trim() || translate(language, 'notifications.newMessageTitle'),
-      body: item.body?.trim() || translate(language, 'notifications.newMessageBody'),
+      title: localized.title || translate(language, 'notifications.newMessageTitle'),
+      body: localized.body || translate(language, 'notifications.newMessageBody'),
     };
   }
 
   if (item.type === 'order') {
     return {
-      title: item.title?.trim() || translate(language, 'notifications.orderUpdateTitle'),
-      body: item.body?.trim() || translate(language, 'notifications.orderUpdateBody'),
+      title: localized.title || translate(language, 'notifications.orderUpdateTitle'),
+      body: localized.body || translate(language, 'notifications.orderUpdateBody'),
+    };
+  }
+
+  if (item.type === 'announcement') {
+    return {
+      title: localized.title || translate(language, 'notifications.announcementTitle'),
+      body: localized.body || translate(language, 'notifications.announcementBody'),
     };
   }
 
   // Membership coupon push path is retired — never invent coupon copy for unknowns.
-  const title = item.title?.trim();
-  const body = item.body?.trim();
-  if (!title && !body) {
+  if (!localized.title && !localized.body) {
     return null;
   }
   return {
-    title: title || translate(language, 'notifications.title'),
-    body: body || '',
+    title: localized.title || translate(language, 'notifications.title'),
+    body: localized.body || '',
   };
 }
 
@@ -181,7 +189,13 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
                         kind: 'order',
                         orderId: item.order_id,
                       }
-                    : { id: item.id, type: item.type || 'notice' };
+                    : item.type === 'announcement'
+                      ? {
+                          id: item.id,
+                          type: 'announcement',
+                          kind: 'announcement',
+                        }
+                      : { id: item.id, type: item.type || 'notice' };
 
             presentLocalNotification(title, body, data).catch(() => {});
           }

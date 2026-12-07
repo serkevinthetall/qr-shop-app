@@ -8,7 +8,11 @@ import { DetailHeaderBar } from '@/components/detail-header-bar';
 import { useLanguage } from '@/contexts/language-context';
 import { useNotifications } from '@/contexts/notification-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
-import { notificationDateToMs, type AppNotification } from '@/services/notification-api';
+import {
+  localizedNotificationText,
+  notificationDateToMs,
+  type AppNotification,
+} from '@/services/notification-api';
 import { formatPrice } from '@/types/product';
 import { isLiquidUiEnabled, liquidGlassBorder } from '@/utils/liquid-ui';
 
@@ -48,7 +52,7 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const colors = useAppColors();
   const { isDark } = useThemeMode();
-  const { t, fs, lh } = useLanguage();
+  const { t, fs, lh, language } = useLanguage();
   const { notifications, isLoading, error, refresh, markAllSeen } = useNotifications();
   const getRelativeTime = useRelativeTime();
   const liquid = isLiquidUiEnabled();
@@ -64,34 +68,39 @@ export default function NotificationsScreen() {
     const isMessage = item.type === 'message';
     const isOrder = item.type === 'order';
     const isAnnouncement = item.type === 'announcement';
+    const localized = localizedNotificationText(item, language);
     const title = isProduct
       ? t('notifications.productOccurredTitle', {
           ribbon: item.ribbon_name?.trim() || t('notifications.newProductTitle'),
         })
       : isMessage
-        ? item.title?.trim() || t('notifications.newMessageTitle')
+        ? localized.title || t('notifications.newMessageTitle')
         : isOrder
-          ? item.title?.trim() || t('notifications.orderUpdateTitle')
+          ? localized.title || t('notifications.orderUpdateTitle')
           : isAnnouncement
-            ? item.title?.trim() || t('notifications.announcementTitle')
+            ? localized.title || t('notifications.announcementTitle')
             : t('notifications.newCouponTitle');
     const body = isProduct
       ? `${item.product_name} — ${t('notifications.newProductBody')}`
       : isMessage
-        ? item.body?.trim() || t('notifications.newMessageBody')
+        ? localized.body || t('notifications.newMessageBody')
         : isOrder
-          ? item.body?.trim() || t('notifications.orderUpdateBody')
+          ? localized.body || t('notifications.orderUpdateBody')
           : isAnnouncement
-            ? item.body?.trim() || t('notifications.announcementBody')
+            ? localized.body || t('notifications.announcementBody')
             : t('notifications.newCouponBody', { code: item.coupon_code || '' });
 
     const canOpen =
       (isProduct && Boolean(item.product_id)) ||
       (isMessage && Boolean(item.shop_id)) ||
-      (isOrder && Boolean(item.order_id));
+      (isOrder && Boolean(item.order_id)) ||
+      isAnnouncement;
 
     const onPress = () => {
-      if (isAnnouncement) return;
+      if (isAnnouncement) {
+        /** Already on the inbox — keep focus here. */
+        return;
+      }
       if (isProduct && item.product_id) {
         router.push(`/product/${item.product_id}` as Href);
         return;
