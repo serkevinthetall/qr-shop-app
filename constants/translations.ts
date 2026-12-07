@@ -160,9 +160,11 @@ const en: TranslationTree = {
     retail: 'Retail',
     wholesale: 'Wholesale',
     wholesaleAndAbove: 'Wholesale · {n} and above',
+    wholesaleMinShort: 'Wholesale · {n}+',
     wholesaleBuyMore: 'Please buy {n} and above for the wholesale price.',
     bogoPayHint: 'Deal · pay for {pay} of {qty}',
     wholesaleApplied: 'Wholesale price applied ({n} and above).',
+    notAvailableWholesale: 'Wholesale not available',
   },
   orderDetail: {
     title: 'Order Detail',
@@ -754,9 +756,11 @@ const my: TranslationTree = {
     retail: 'လက်လီ',
     wholesale: 'လက်ကား',
     wholesaleAndAbove: 'လက်ကား {n} ခုနှင့်အထက်',
+    wholesaleMinShort: 'လက်ကား · {n} ခုအထက်',
     wholesaleBuyMore: 'လက်ကားစျေးရရန် {n} ခုနှင့်အထက် ဝယ်ပါ။',
     bogoPayHint: 'ပရိုမိုးရှင်း · {qty} ခုတွင် {pay} ခုသာ ပေးချေရမည်',
     wholesaleApplied: 'လက်ကားစျေး သက်ရောက်နေသည် ({n} ခုနှင့်အထက်)။',
+    notAvailableWholesale: 'လက်ကား မရရှိနိုင်ပါ',
   },
   orderDetail: {
     title: 'အော်ဒါ အသေးစိတ်',

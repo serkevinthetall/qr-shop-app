@@ -213,6 +213,7 @@ export function ProductCardSkeleton({ width }: ProductCardSkeletonProps) {
           <SkeletonBox style={styles.priceLine} borderRadius={6} />
           <SkeletonBox style={styles.plusBtn} borderRadius={999} />
         </View>
+        <SkeletonBox style={styles.footerStrip} borderRadius={12} />
       </View>
     </View>
   );
@@ -268,6 +269,11 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
   },
+  footerStrip: {
+    width: '100%',
+    height: 44,
+    marginTop: 2,
+  },
   listItem: {
     flexDirection: 'row',
     marginBottom: 12,
@@ -276,8 +282,8 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   listImage: {
-    width: 90,
-    height: 90,
+    width: 72,
+    height: 72,
   },
   listContent: {
     flex: 1,

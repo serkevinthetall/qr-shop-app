@@ -22,15 +22,21 @@ import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
-import { bogoCartSplit, productPromotionOf } from '@/lib/product-promotion';
+import {
+  bogoCartSplit,
+  isPromotionLive,
+  productPromotionOf,
+  type ProductPromotion,
+} from '@/lib/product-promotion';
 import type { Product } from '@/types/product';
 import {
-  compareAtForQty,
   formatPrice,
   getProductImageUri,
   priceChannelLabel,
   lineTotalForQty,
-  unitPriceForQty,
+  retailKs,
+  wholesaleKs,
+  wholesaleMinQtyOf,
   wholesaleQtyHint,
 } from '@/types/product';
 import { inputCaretProps } from '@/constants/text-input';
@@ -40,6 +46,11 @@ import {
   liquidGlassBorder,
   liquidGlassFill,
 } from '@/utils/liquid-ui';
+
+/** Keep wholesale / no-wholesale strips the same height (one-line layout). */
+/** Grid: side-by-side retail / wholesale panels. List: one-line wholesale strip. */
+const GRID_PRICE_PANEL_H = 52;
+const LIST_FOOTER_STRIP_H = 40;
 
 export function getNameBlockHeight(language: string, fontSize: number) {
   // Grid card title is a single truncated line.
@@ -55,11 +66,24 @@ export function getProductCardMinHeight(
 ) {
   const imageHeight = cardWidth;
   const nameHeight = getNameBlockHeight(language, nameFontSize);
-  const contentPadding = 16;
-  /** Room for channel label + optional wholesale qty hint. */
-  const bottomRow = Math.max(rs(34), 34) + 28;
+  const contentPadding = 18;
+  /** Title/cart row + side-by-side price panels. */
+  const bottomRow = Math.max(rs(34), 34) + 10 + GRID_PRICE_PANEL_H;
 
   return Math.ceil(imageHeight + contentPadding + nameHeight + bottomRow);
+}
+
+/** Yellow chip: % off only (never invent % from Ks-off). */
+function percentOffChip(
+  promo: ProductPromotion,
+  channel: 'retail' | 'wholesale',
+): number | null {
+  if (promo.kind !== 'percent_off' || !isPromotionLive(promo)) return null;
+  const n =
+    channel === 'wholesale'
+      ? Math.floor(Number(promo.percentWholesale ?? promo.percent) || 0)
+      : Math.floor(Number(promo.percentRetail ?? promo.percent) || 0);
+  return n >= 1 ? n : null;
 }
 
 type CartFeedback = (product: Product) => void;
@@ -254,15 +278,32 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
   const saved = isSaved(product.id);
   const imageUri = getProductImageUri(product);
   const nameFontSize = fs(rs(14));
+  const metaSize = fs(rs(10));
+  const priceSize = rs(14);
+  const badgeSize = fs(rs(9));
   const cardMinHeight =
     width != null ? getProductCardMinHeight(width, rs, language, nameFontSize) : undefined;
   const liquid = isLiquidUiEnabled();
-  const cartQty = useProductCartQty(product.id);
-  const priceQty = Math.max(1, cartQty);
-  const unitPrice = unitPriceForQty(product, priceQty);
-  const compareAt = compareAtForQty(product, priceQty);
-  const channelLabel = priceChannelLabel(product, t, priceQty);
-  const qtyHint = wholesaleQtyHint(product, priceQty, t);
+  const retail = retailKs(product);
+  const wholesale = wholesaleKs(product);
+  const minQty = wholesaleMinQtyOf(product);
+  const hasWholesale = wholesale != null && wholesale > 0;
+  const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
+  const retailCompare =
+    product.compare_at != null &&
+    Number(product.compare_at) > retailPrice
+      ? Math.floor(Number(product.compare_at))
+      : null;
+  const promo = productPromotionOf(product);
+  const wsPercent = hasWholesale ? percentOffChip(promo, 'wholesale') : null;
+  const retailPercent = percentOffChip(promo, 'retail');
+  const stripBg = liquid
+    ? isDark
+      ? 'rgba(42, 157, 152, 0.22)'
+      : 'rgba(13, 148, 136, 0.14)'
+    : colors.primaryMuted;
+  const stripFg = colors.text;
+  const stripBorder = liquid ? liquidGlassBorder(isDark) : colors.border;
 
   return (
     <LiquidSurface
@@ -291,16 +332,39 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
               contentFit="cover"
               transition={200}
             />
-            {product.ribbon ? <ProductRibbonBadge ribbon={product.ribbon} /> : null}
-          </View>
-
-          <View style={styles.nameWrap}>
-            <Text
-              style={[styles.name, { color: colors.text, fontSize: nameFontSize }]}
-              numberOfLines={1}
-              ellipsizeMode="tail">
-              {product.name}
-            </Text>
+            {retailCompare != null || retailPercent != null ? (
+              <View pointerEvents="none" style={styles.dealBadgeRow}>
+                {retailCompare != null ? (
+                  <View
+                    style={[
+                      styles.compareBadge,
+                      styles.compareBadgeInline,
+                      {
+                        backgroundColor: isDark ? colors.card : '#ffffff',
+                        borderColor: liquid ? liquidGlassBorder(isDark) : colors.border,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.compareBadgeText,
+                        { color: colors.textMuted, fontSize: badgeSize },
+                      ]}
+                      numberOfLines={1}>
+                      {formatPrice(retailCompare)}
+                    </Text>
+                  </View>
+                ) : null}
+                {retailPercent != null ? (
+                  <View style={styles.percentBadge}>
+                    <Text style={[styles.percentBadgeText, { fontSize: badgeSize }]} numberOfLines={1}>
+                      -{retailPercent}%
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : product.ribbon ? (
+              <ProductRibbonBadge ribbon={product.ribbon} />
+            ) : null}
           </View>
         </Pressable>
         <Pressable
@@ -318,32 +382,83 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
         </Pressable>
       </View>
 
-      <View style={styles.bottomRow}>
-        <View style={styles.priceCol}>
-          <Text
-            style={[styles.priceChannel, { color: colors.textMuted, fontSize: fs(rs(9)) }]}
-            numberOfLines={1}>
-            {channelLabel}
-          </Text>
-          <Text style={[styles.price, { color: colors.text, fontSize: rs(15) }]} numberOfLines={1}>
-            {formatPrice(unitPrice)}
-          </Text>
-          {compareAt != null ? (
+      <View style={styles.content}>
+        <View style={styles.titleRow}>
+          <Pressable
+            onPress={onPressCard}
+            disabled={!onPressCard}
+            style={{ flex: 1, minWidth: 0 }}>
             <Text
-              style={[styles.priceStrike, { color: colors.textMuted, fontSize: fs(rs(11)) }]}
-              numberOfLines={1}>
-              {formatPrice(compareAt)}
+              style={[styles.name, { color: colors.text, fontSize: nameFontSize }]}
+              numberOfLines={1}
+              ellipsizeMode="tail">
+              {product.name}
             </Text>
-          ) : null}
-          {qtyHint ? (
-            <Text
-              style={[styles.priceHint, { color: colors.textMuted, fontSize: fs(rs(8)) }]}
-              numberOfLines={2}>
-              {qtyHint}
-            </Text>
-          ) : null}
+          </Pressable>
+          <CardQtyControl product={product} onCartFeedback={onCartFeedback} />
         </View>
-        <CardQtyControl product={product} onCartFeedback={onCartFeedback} />
+
+        <View
+          style={[
+            styles.gridPriceStrip,
+            {
+              height: GRID_PRICE_PANEL_H,
+              backgroundColor: stripBg,
+              borderColor: stripBorder,
+            },
+          ]}>
+          <Pressable
+            onPress={onPressCard}
+            disabled={!onPressCard}
+            style={styles.gridPriceCell}>
+            <Text
+              style={[styles.gridPriceLabel, { color: colors.primary, fontSize: badgeSize }]}
+              numberOfLines={1}>
+              {t('products.retail')}
+            </Text>
+            <Text
+              style={[styles.price, { color: stripFg, fontSize: priceSize }]}
+              numberOfLines={1}>
+              {formatPrice(retailPrice)}
+            </Text>
+          </Pressable>
+
+          <View style={[styles.gridPriceDivider, { backgroundColor: colors.border }]} />
+
+          <View style={styles.gridPriceCell}>
+            {hasWholesale ? (
+              <>
+                <Text
+                  style={[styles.gridPriceLabelMuted, { color: colors.textMuted, fontSize: badgeSize }]}
+                  numberOfLines={1}>
+                  {minQty != null && minQty > 0
+                    ? t('products.wholesaleMinShort', { n: minQty })
+                    : t('products.wholesale')}
+                </Text>
+                <View style={styles.footerStripPriceRowCentered}>
+                  <Text
+                    style={[styles.footerStripPrice, { color: stripFg, fontSize: priceSize }]}
+                    numberOfLines={1}>
+                    {formatPrice(wholesale!)}
+                  </Text>
+                  {wsPercent != null ? (
+                    <View style={styles.percentChip}>
+                      <Text style={[styles.percentChipText, { fontSize: badgeSize }]}>
+                        -{wsPercent}%
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </>
+            ) : (
+              <Text
+                style={[styles.gridPriceLabelMuted, { color: colors.textMuted, fontSize: badgeSize }]}
+                numberOfLines={2}>
+                {t('products.notAvailableWholesale')}
+              </Text>
+            )}
+          </View>
+        </View>
       </View>
     </LiquidSurface>
   );
@@ -364,12 +479,29 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
   const saved = isSaved(product.id);
   const imageUri = getProductImageUri(product);
   const liquid = isLiquidUiEnabled();
-  const cartQty = useProductCartQty(product.id);
-  const priceQty = Math.max(1, cartQty);
-  const unitPrice = unitPriceForQty(product, priceQty);
-  const compareAt = compareAtForQty(product, priceQty);
-  const channelLabel = priceChannelLabel(product, t, priceQty);
-  const qtyHint = wholesaleQtyHint(product, priceQty, t);
+  const metaSize = fs(rs(10));
+  const priceSize = rs(14);
+  const badgeSize = fs(rs(9));
+  const retail = retailKs(product);
+  const wholesale = wholesaleKs(product);
+  const minQty = wholesaleMinQtyOf(product);
+  const hasWholesale = wholesale != null && wholesale > 0;
+  const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
+  const retailCompare =
+    product.compare_at != null &&
+    Number(product.compare_at) > retailPrice
+      ? Math.floor(Number(product.compare_at))
+      : null;
+  const promo = productPromotionOf(product);
+  const wsPercent = hasWholesale ? percentOffChip(promo, 'wholesale') : null;
+  const retailPercent = percentOffChip(promo, 'retail');
+  const stripBg = liquid
+    ? isDark
+      ? 'rgba(42, 157, 152, 0.22)'
+      : 'rgba(13, 148, 136, 0.14)'
+    : colors.primaryMuted;
+  const stripFg = colors.text;
+  const stripBorder = liquid ? liquidGlassBorder(isDark) : colors.border;
 
   return (
     <LiquidSurface
@@ -386,69 +518,130 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
       backgroundColor={colors.card}
       cornerRadius={16}
       glassStyle="regular">
-      <View style={styles.listMainPress}>
-        <View style={[styles.listImageWrap, { backgroundColor: colors.inputBg }]}>
-          <Pressable onPress={onPressCard} disabled={!onPressCard} style={StyleSheet.absoluteFillObject}>
-            <Image
-              source={{ uri: imageUri }}
-              style={styles.listImage}
-              contentFit="cover"
-              transition={200}
-            />
-          </Pressable>
-          {product.ribbon ? <ProductRibbonBadge ribbon={product.ribbon} /> : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={saved ? t('wishlist.remove') : t('wishlist.add')}
-            hitSlop={8}
-            onPress={withHapticPress(() => toggle(product))}
-            style={styles.listWishlistBtn}>
-            <MaterialCommunityIcons
-              name={saved ? 'heart' : 'heart-outline'}
-              size={18}
-              color={saved ? colors.danger : '#ffffff'}
-              style={styles.wishlistIcon}
-            />
-          </Pressable>
-        </View>
-
+      <View style={[styles.listImageWrap, { backgroundColor: colors.inputBg }]}>
+        <Pressable onPress={onPressCard} disabled={!onPressCard} style={StyleSheet.absoluteFillObject}>
+          <Image
+            source={{ uri: imageUri }}
+            style={styles.listImage}
+            contentFit="cover"
+            transition={200}
+          />
+        </Pressable>
+        {retailCompare != null || retailPercent != null ? (
+          <View pointerEvents="none" style={[styles.dealBadgeRow, styles.listDealBadgeRow]}>
+            {retailCompare != null ? (
+              <View
+                style={[
+                  styles.compareBadge,
+                  styles.compareBadgeInline,
+                  styles.listCompareBadge,
+                  {
+                    backgroundColor: isDark ? colors.card : '#ffffff',
+                    borderColor: liquid ? liquidGlassBorder(isDark) : colors.border,
+                  },
+                ]}>
+                <Text
+                  style={[styles.compareBadgeText, { color: colors.textMuted, fontSize: badgeSize }]}
+                  numberOfLines={1}>
+                  {formatPrice(retailCompare)}
+                </Text>
+              </View>
+            ) : null}
+            {retailPercent != null ? (
+              <View style={[styles.percentBadge, styles.listPercentBadge]}>
+                <Text style={[styles.percentBadgeText, { fontSize: badgeSize }]} numberOfLines={1}>
+                  -{retailPercent}%
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : product.ribbon ? (
+          <ProductRibbonBadge ribbon={product.ribbon} />
+        ) : null}
         <Pressable
-          onPress={onPressCard}
-          disabled={!onPressCard}
-          style={styles.listTextCol}>
-          <Text
-            style={[styles.listName, { color: colors.text, fontSize: fs(rs(14)) }]}
-            numberOfLines={1}
-            ellipsizeMode="tail">
-            {product.name}
-          </Text>
-          <Text
-            style={[styles.priceChannel, { color: colors.textMuted, fontSize: fs(rs(9)) }]}
-            numberOfLines={1}>
-            {channelLabel}
-          </Text>
-          <Text style={[styles.price, { color: colors.text, fontSize: rs(15) }]} numberOfLines={1}>
-            {formatPrice(unitPrice)}
-          </Text>
-          {compareAt != null ? (
-            <Text
-              style={[styles.priceStrike, { color: colors.textMuted, fontSize: fs(rs(11)) }]}
-              numberOfLines={1}>
-              {formatPrice(compareAt)}
-            </Text>
-          ) : null}
-          {qtyHint ? (
-            <Text
-              style={[styles.priceHint, { color: colors.textMuted, fontSize: fs(rs(8)) }]}
-              numberOfLines={2}>
-              {qtyHint}
-            </Text>
-          ) : null}
+          accessibilityRole="button"
+          accessibilityLabel={saved ? t('wishlist.remove') : t('wishlist.add')}
+          hitSlop={8}
+          onPress={withHapticPress(() => toggle(product))}
+          style={styles.listWishlistBtn}>
+          <MaterialCommunityIcons
+            name={saved ? 'heart' : 'heart-outline'}
+            size={18}
+            color={saved ? colors.danger : '#ffffff'}
+            style={styles.wishlistIcon}
+          />
         </Pressable>
       </View>
 
-      <View style={styles.listQtyWrap}>
-        <CardQtyControl product={product} onCartFeedback={onCartFeedback} />
+      <View style={styles.listBody}>
+        <View style={styles.listTitleRow}>
+          <Pressable
+            onPress={onPressCard}
+            disabled={!onPressCard}
+            style={styles.listNamePress}>
+            <Text
+              style={[styles.listName, { color: colors.text, fontSize: fs(rs(14)) }]}
+              numberOfLines={1}
+              ellipsizeMode="tail">
+              {product.name}
+            </Text>
+          </Pressable>
+          <View style={styles.listRightMeta}>
+            <Text
+              style={[styles.price, { color: colors.text, fontSize: priceSize }]}
+              numberOfLines={1}>
+              {formatPrice(retailPrice)}
+            </Text>
+            <View style={[styles.retailBadge, { backgroundColor: colors.primaryMuted }]}>
+              <Text
+                style={[styles.retailBadgeText, { color: colors.primary, fontSize: badgeSize }]}
+                numberOfLines={1}>
+                {t('products.retail')}
+              </Text>
+            </View>
+            <CardQtyControl product={product} onCartFeedback={onCartFeedback} />
+          </View>
+        </View>
+
+        <View
+          style={[
+            styles.listFooterStrip,
+            {
+              height: LIST_FOOTER_STRIP_H,
+              backgroundColor: stripBg,
+              borderColor: stripBorder,
+            },
+          ]}>
+          {hasWholesale ? (
+            <View style={styles.footerStripRow}>
+              <Text
+                style={[styles.footerStripLabel, { color: stripFg, fontSize: metaSize }]}
+                numberOfLines={1}>
+                {minQty != null && minQty > 0
+                  ? t('products.wholesaleMinShort', { n: minQty })
+                  : t('products.wholesale')}
+              </Text>
+              <Text
+                style={[styles.footerStripPrice, { color: stripFg, fontSize: rs(13) }]}
+                numberOfLines={1}>
+                {formatPrice(wholesale!)}
+              </Text>
+              {wsPercent != null ? (
+                <View style={styles.percentChip}>
+                  <Text style={[styles.percentChipText, { fontSize: badgeSize }]}>
+                    -{wsPercent}%
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <Text
+              style={[styles.footerStripEmpty, { color: stripFg, fontSize: metaSize }]}
+              numberOfLines={1}>
+              {t('products.notAvailableWholesale')}
+            </Text>
+          )}
+        </View>
       </View>
     </LiquidSurface>
   );
@@ -636,14 +829,106 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingTop: 10,
     paddingBottom: 10,
-    gap: 8,
   },
-  nameWrap: {
-    paddingHorizontal: 10,
-    paddingTop: 10,
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+    minHeight: 32,
   },
   name: {
     fontWeight: '700',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  retailBadge: {
+    flexShrink: 0,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  retailBadgeText: {
+    fontWeight: '800',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  gridPriceStrip: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  gridPriceCell: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+    gap: 3,
+  },
+  gridPriceDivider: {
+    width: StyleSheet.hairlineWidth,
+    marginVertical: 10,
+  },
+  gridPriceLabel: {
+    fontWeight: '700',
+    letterSpacing: 0.2,
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  gridPriceLabelMuted: {
+    fontWeight: '600',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  dealBadgeRow: {
+    position: 'absolute',
+    left: 8,
+    top: 8,
+    zIndex: 2,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: '72%',
+  },
+  listDealBadgeRow: {
+    left: 4,
+    top: 4,
+    maxWidth: 64,
+    gap: 3,
+  },
+  compareBadge: {
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  compareBadgeInline: {
+    position: 'relative',
+    left: 0,
+    top: 0,
+  },
+  listCompareBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  compareBadgeText: {
+    fontWeight: '700',
+    textDecorationLine: 'line-through',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  percentBadge: {
+    backgroundColor: '#facc15',
+    borderRadius: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  listPercentBadge: {
+    borderRadius: 6,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+  },
+  percentBadgeText: {
+    color: '#111827',
+    fontWeight: '800',
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   bottomRow: {
@@ -651,13 +936,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    paddingHorizontal: 10,
-    paddingTop: 8,
-    paddingBottom: 10,
+    minHeight: 32,
   },
   priceCol: {
+    flex: 1,
     flexShrink: 1,
     minWidth: 0,
+  },
+  priceInline: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    gap: 6,
   },
   priceChannel: {
     fontWeight: '600',
@@ -677,8 +967,73 @@ const styles = StyleSheet.create({
   priceStrike: {
     flexShrink: 1,
     fontWeight: '500',
-    marginTop: 1,
     textDecorationLine: 'line-through',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  footerStrip: {
+    marginTop: 10,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  footerStripStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 2,
+  },
+  footerStripLine: {
+    width: '100%',
+  },
+  footerStripLineCentered: {
+    alignItems: 'center',
+  },
+  footerStripRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  footerStripLabelStacked: {
+    fontWeight: '600',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  footerStripLabel: {
+    flex: 1,
+    minWidth: 0,
+    fontWeight: '600',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  footerStripPriceRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  footerStripPriceRowCentered: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  footerStripPrice: {
+    flexShrink: 0,
+    fontWeight: '800',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  footerStripEmpty: {
+    fontWeight: '700',
+    textAlign: 'center',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  percentChip: {
+    backgroundColor: '#facc15',
+    borderRadius: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  percentChipText: {
+    color: '#111827',
+    fontWeight: '800',
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   plusOnly: {
@@ -734,20 +1089,15 @@ const styles = StyleSheet.create({
     padding: 12,
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: 8,
-  },
-  listMainPress: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    minWidth: 0,
+    gap: 12,
   },
   listImageWrap: {
-    width: 90,
-    height: 90,
+    width: 88,
+    height: 88,
     overflow: 'hidden',
-    borderRadius: 12,
+    borderRadius: 14,
     position: 'relative',
+    flexShrink: 0,
   },
   listWishlistBtn: {
     position: 'absolute',
@@ -763,21 +1113,37 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  listTextCol: {
+  listBody: {
     flex: 1,
-    marginLeft: 12,
     minWidth: 0,
     justifyContent: 'center',
     gap: 8,
+  },
+  listTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  listNamePress: {
+    flex: 1,
+    minWidth: 0,
   },
   listName: {
     fontWeight: '700',
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
-  listQtyWrap: {
-    justifyContent: 'flex-end',
+  listRightMeta: {
+    flexShrink: 0,
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingBottom: 2,
+    gap: 8,
+  },
+  listFooterStrip: {
+    width: '100%',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
   },
   cartItem: {
     flexDirection: 'row',
