@@ -206,7 +206,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           ? existing.quantity + addQty
           : addQty;
         const capped =
-          product.stock == null
+          product.sellWhenOutOfStock || product.stock == null
             ? nextQty
             : Math.min(nextQty, Math.max(0, Math.floor(Number(product.stock) || 0)));
         if (capped <= 0) {
@@ -320,7 +320,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             updated.compare_at_b2b === item.product.compare_at_b2b &&
             updated.ribbon?.name === item.product.ribbon?.name &&
             JSON.stringify(updated.promotion ?? null) ===
-              JSON.stringify(item.product.promotion ?? null))
+              JSON.stringify(item.product.promotion ?? null) &&
+            updated.stock === item.product.stock &&
+            updated.sellWhenOutOfStock === item.product.sellWhenOutOfStock &&
+            updated.canOrder === item.product.canOrder)
         ) {
           return item;
         }
@@ -338,6 +341,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             compare_at_b2b: updated.compare_at_b2b,
             ribbon: updated.ribbon,
             promotion: updated.promotion,
+            stock: updated.stock,
+            sellWhenOutOfStock: updated.sellWhenOutOfStock,
+            canOrder: updated.canOrder,
           },
         };
       });

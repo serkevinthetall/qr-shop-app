@@ -96,6 +96,7 @@ function mapAppProduct(row: MallRow): Product {
     priceB2bKs,
     wholesaleMinQty,
     stock,
+    sellWhenOutOfStock: row.sellWhenOutOfStock === true,
     canOrder: row.canOrder !== false,
     description_sale: false,
     categ_id: categoryId ? [categoryId, categoryId] : false,

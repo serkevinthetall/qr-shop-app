@@ -16,7 +16,9 @@ function shortageFromLine(
   name: string,
   quantity: number,
   stock: number | null | undefined,
+  sellWhenOutOfStock?: boolean,
 ): StockShortage | null {
+  if (sellWhenOutOfStock) return null;
   if (stock == null || !Number.isFinite(Number(stock))) return null;
   const available = Math.max(0, Math.floor(Number(stock) || 0));
   const requested = Math.max(1, Math.floor(Number(quantity) || 1));
@@ -27,7 +29,12 @@ function shortageFromLine(
 /** Sync check from cart product.stock (may be stale). */
 export function findCartStockShortage(items: CartStockLine[]): StockShortage | null {
   for (const item of items) {
-    const hit = shortageFromLine(item.product.name, item.quantity, item.product.stock);
+    const hit = shortageFromLine(
+      item.product.name,
+      item.quantity,
+      item.product.stock,
+      item.product.sellWhenOutOfStock,
+    );
     if (hit) return hit;
   }
   return null;
@@ -47,9 +54,16 @@ export async function refreshCheckoutStockShortage(
         const { product } = await fetchProductById(item.product.id, token);
         const stock = product?.stock ?? item.product.stock;
         const name = product?.name || item.product.name;
-        return shortageFromLine(name, item.quantity, stock);
+        const sellOos =
+          product?.sellWhenOutOfStock ?? item.product.sellWhenOutOfStock;
+        return shortageFromLine(name, item.quantity, stock, sellOos);
       } catch {
-        return shortageFromLine(item.product.name, item.quantity, item.product.stock);
+        return shortageFromLine(
+          item.product.name,
+          item.quantity,
+          item.product.stock,
+          item.product.sellWhenOutOfStock,
+        );
       }
     }),
   );

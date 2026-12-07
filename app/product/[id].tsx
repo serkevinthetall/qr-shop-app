@@ -228,7 +228,11 @@ export default function ProductDetailScreen() {
     if (product.canOrder === false) {
       return;
     }
-    if (product.stock != null && Number(product.stock) <= 0) {
+    if (
+      !product.sellWhenOutOfStock &&
+      product.stock != null &&
+      Number(product.stock) <= 0
+    ) {
       return;
     }
 

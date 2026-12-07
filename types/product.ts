@@ -36,6 +36,8 @@ export type Product = {
   priceB2bKs?: number | null;
   wholesaleMinQty?: number | null;
   stock?: number;
+  /** Stay buyable at stock 0 (Odoo-style sell out of stock). */
+  sellWhenOutOfStock?: boolean;
   canOrder?: boolean;
   description_sale?: string | false;
   description?: string | false;
