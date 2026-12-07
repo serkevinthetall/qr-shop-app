@@ -423,7 +423,16 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
             </Text>
           </Pressable>
 
-          <View style={[styles.gridPriceDivider, { backgroundColor: colors.border }]} />
+          <View
+            style={[
+              styles.gridPriceDivider,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(255,255,255,0.35)'
+                  : 'rgba(15, 118, 110, 0.35)',
+              },
+            ]}
+          />
 
           <View style={styles.gridPriceCell}>
             {hasWholesale ? (
@@ -866,8 +875,9 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   gridPriceDivider: {
-    width: StyleSheet.hairlineWidth,
-    marginVertical: 10,
+    width: 1,
+    alignSelf: 'stretch',
+    marginVertical: 8,
   },
   gridPriceLabel: {
     fontWeight: '700',
