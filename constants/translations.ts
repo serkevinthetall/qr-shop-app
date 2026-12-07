@@ -488,6 +488,13 @@ const en: TranslationTree = {
     errorNotEnoughStock:
       'Not enough stock for {name}. You can order up to {available}.',
     errorNotEnoughStockName: 'Not enough stock for {name}.',
+    stockShortageTitle: 'Not enough stock',
+    stockShortageAdjustBody:
+      '{name}: you asked for {requested}, but only {available} left. Continue with {available}?',
+    stockShortageRemoveBody:
+      '{name} is out of stock. Remove it from your order and continue?',
+    stockShortageYes: 'Yes',
+    stockShortageNo: 'No',
   },
   fulfillment: {
     howToFulfill: 'Delivery Method',
@@ -1074,6 +1081,13 @@ const my: TranslationTree = {
     errorNotEnoughStock:
       '{name} အတွက် စတော့ မလုံလောက်ပါ။ {available} ခုအထိ မှာယူနိုင်ပါသည်။',
     errorNotEnoughStockName: '{name} အတွက် စတော့ မလုံလောက်ပါ။',
+    stockShortageTitle: 'စတော့ မလုံလောက်ပါ',
+    stockShortageAdjustBody:
+      '{name}: သင် {requested} ခု တောင်းထားသော်လည်း {available} ခုသာ ကျန်သည်။ {available} ခုဖြင့် ဆက်လုပ်မလား?',
+    stockShortageRemoveBody:
+      '{name} စတော့ ကုန်နေပါသည်။ အော်ဒါမှ ဖယ်ပြီး ဆက်လုပ်မလား?',
+    stockShortageYes: 'ဟုတ်ကဲ့',
+    stockShortageNo: 'မလုပ်ပါ',
   },
   fulfillment: {
     howToFulfill: 'ပို့ဆောင်မည့်ပုံစံ',

@@ -4,7 +4,16 @@
 
 export type PlatformFail = {
   ok: false;
-  error?: { message?: string; code?: string };
+  error?: {
+    message?: string;
+    code?: string;
+    details?: {
+      productId?: string;
+      productName?: string;
+      available?: number;
+      [key: string]: unknown;
+    };
+  };
 };
 
 export type PlatformOk<T> = {
@@ -32,6 +41,16 @@ export function platformErrorCode(data: unknown): string | undefined {
     return fail.error?.code;
   }
   return undefined;
+}
+
+export function platformErrorDetails(
+  data: unknown,
+): PlatformFail['error'] extends { details?: infer D } ? D : undefined {
+  if (data && typeof data === 'object') {
+    const fail = data as PlatformFail;
+    return fail.error?.details as never;
+  }
+  return undefined as never;
 }
 
 export function unwrapPlatformData<T>(data: unknown): T | null {

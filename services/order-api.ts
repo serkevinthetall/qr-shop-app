@@ -2,9 +2,33 @@ import { apiRequest } from '@/services/api-client';
 import { throwIfUnauthorized } from '@/services/auth-error';
 import { getApiFallbackMessage } from '@/services/network-error';
 import {
+  platformErrorCode,
+  platformErrorDetails,
   platformErrorMessage,
   unwrapPlatformData,
 } from '@/services/platform-envelope';
+
+export class OrderApiError extends Error {
+  code?: string;
+  details?: {
+    productId?: string;
+    productName?: string;
+    available?: number;
+  };
+
+  constructor(
+    message: string,
+    options?: {
+      code?: string;
+      details?: OrderApiError['details'];
+    },
+  ) {
+    super(message);
+    this.name = 'OrderApiError';
+    this.code = options?.code;
+    this.details = options?.details;
+  }
+}
 
 /** Buyer-facing status — mirrors Merchant / Platform order stages. */
 export type DeliveryStatus =
@@ -490,7 +514,13 @@ export async function checkoutOrder(token: string, payload: CheckoutPayload) {
     data,
   );
   if (!response.ok || !payloadData) {
-    throw new Error(platformErrorMessage(data, getApiFallbackMessage('checkoutFailed')));
+    throw new OrderApiError(
+      platformErrorMessage(data, getApiFallbackMessage('checkoutFailed')),
+      {
+        code: platformErrorCode(data),
+        details: platformErrorDetails(data) as OrderApiError['details'],
+      },
+    );
   }
 
   const orders = Array.isArray(payloadData)

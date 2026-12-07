@@ -1,3 +1,5 @@
+import { Alert, Platform } from 'react-native';
+
 import { fetchProductById } from '@/services/product-api';
 import type { Product } from '@/types/product';
 
@@ -7,12 +9,14 @@ export type CartStockLine = {
 };
 
 export type StockShortage = {
+  productId: string;
   name: string;
   available: number;
   requested: number;
 };
 
-function shortageFromLine(
+export function shortageFromLine(
+  productId: string,
   name: string,
   quantity: number,
   stock: number | null | undefined,
@@ -23,13 +27,19 @@ function shortageFromLine(
   const available = Math.max(0, Math.floor(Number(stock) || 0));
   const requested = Math.max(1, Math.floor(Number(quantity) || 1));
   if (requested <= available) return null;
-  return { name: name.trim() || 'item', available, requested };
+  return {
+    productId: String(productId),
+    name: name.trim() || 'item',
+    available,
+    requested,
+  };
 }
 
 /** Sync check from cart product.stock (may be stale). */
 export function findCartStockShortage(items: CartStockLine[]): StockShortage | null {
   for (const item of items) {
     const hit = shortageFromLine(
+      String(item.product.id),
       item.product.name,
       item.quantity,
       item.product.stock,
@@ -56,9 +66,16 @@ export async function refreshCheckoutStockShortage(
         const name = product?.name || item.product.name;
         const sellOos =
           product?.sellWhenOutOfStock ?? item.product.sellWhenOutOfStock;
-        return shortageFromLine(name, item.quantity, stock, sellOos);
+        return shortageFromLine(
+          String(item.product.id),
+          name,
+          item.quantity,
+          stock,
+          sellOos,
+        );
       } catch {
         return shortageFromLine(
+          String(item.product.id),
           item.product.name,
           item.quantity,
           item.product.stock,
@@ -68,4 +85,47 @@ export async function refreshCheckoutStockShortage(
     }),
   );
   return rows.find(Boolean) ?? null;
+}
+
+/** Apply Yes → set qty to available, or remove line when available is 0. */
+export function applyStockShortageToItems(
+  items: CartStockLine[],
+  shortage: StockShortage,
+): CartStockLine[] {
+  const id = String(shortage.productId);
+  if (shortage.available <= 0) {
+    return items.filter((item) => String(item.product.id) !== id);
+  }
+  return items.map((item) =>
+    String(item.product.id) === id
+      ? {
+          ...item,
+          quantity: shortage.available,
+          product: { ...item.product, stock: shortage.available },
+        }
+      : item,
+  );
+}
+
+export type StockConfirmCopy = {
+  title: string;
+  body: string;
+  yes: string;
+  no: string;
+};
+
+/** Yes/No — resolve true when buyer accepts adjust/remove. */
+export function confirmStockShortage(
+  shortage: StockShortage,
+  copy: StockConfirmCopy,
+): Promise<boolean> {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    return Promise.resolve(window.confirm(`${copy.title}\n\n${copy.body}`));
+  }
+  return new Promise((resolve) => {
+    Alert.alert(copy.title, copy.body, [
+      { text: copy.no, style: 'cancel', onPress: () => resolve(false) },
+      { text: copy.yes, onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) });
+  });
 }

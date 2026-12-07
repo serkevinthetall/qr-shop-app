@@ -38,11 +38,14 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { fetchAddresses } from '@/services/address-api';
 import { getUserFacingError } from '@/services/auth-error';
 import {
+    applyStockShortageToItems,
+    confirmStockShortage,
     findCartStockShortage,
     refreshCheckoutStockShortage,
+    type CartStockLine,
     type StockShortage,
 } from '@/services/checkout-stock';
-import { checkoutOrder } from '@/services/order-api';
+import { checkoutOrder, OrderApiError } from '@/services/order-api';
 import {
     fetchShopPayments,
     isWalletPayment,
@@ -65,7 +68,14 @@ export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
   const { rs, horizontalPadding, contentMaxWidth } = useResponsive();
   const { token, user } = useAuth();
-  const { productItems, shopGroups, removeShopFromCart, syncDeliveryFee } = useCart();
+  const {
+    productItems,
+    shopGroups,
+    removeShopFromCart,
+    removeFromCart,
+    updateQuantity,
+    syncDeliveryFee,
+  } = useCart();
   const { language, t, fs, lh } = useLanguage();
   const liquid = isLiquidUiEnabled();
   const fulfillmentRef = useRef<FulfillmentCheckoutHandle>(null);
@@ -261,30 +271,61 @@ export default function CheckoutScreen() {
   const walletSelected = isWalletPayment(paymentMethod);
   const walletQrUri = resolvePaymentMediaUrl(selectedPayment?.qrUrl);
 
-  const cartStockShortage = useMemo(
-    () => findCartStockShortage(checkoutItems),
-    [checkoutItems],
-  );
-
-  const formatStockError = useCallback(
-    (shortage: StockShortage) =>
-      t('checkout.errorNotEnoughStock', {
-        name: shortage.name,
-        available: shortage.available,
-      }),
+  const stockConfirmCopy = useCallback(
+    (shortage: StockShortage) => ({
+      title: t('checkout.stockShortageTitle'),
+      body:
+        shortage.available > 0
+          ? t('checkout.stockShortageAdjustBody', {
+              name: shortage.name,
+              requested: shortage.requested,
+              available: shortage.available,
+            })
+          : t('checkout.stockShortageRemoveBody', {
+              name: shortage.name,
+            }),
+      yes: t('checkout.stockShortageYes'),
+      no: t('checkout.stockShortageNo'),
+    }),
     [t],
   );
 
-  useEffect(() => {
-    if (cartStockShortage) {
-      setError(formatStockError(cartStockShortage));
-      setSlipLocalUri(null);
-      return;
-    }
-    setError((prev) =>
-      /not enough stock|စတော့ မလုံလောက်/i.test(prev) ? '' : prev,
-    );
-  }, [cartStockShortage, formatStockError]);
+  const syncCartToShortage = useCallback(
+    (shortage: StockShortage) => {
+      if (shortage.available <= 0) {
+        removeFromCart(shortage.productId);
+      } else {
+        updateQuantity(shortage.productId, shortage.available);
+      }
+    },
+    [removeFromCart, updateQuantity],
+  );
+
+  /**
+   * Loop: live shortage → Yes/No → adjust cart working set → re-check.
+   * Returns null if buyer cancels or cart empties.
+   */
+  const resolveStockForCheckout = useCallback(
+    async (items: CartStockLine[]): Promise<CartStockLine[] | null> => {
+      let working = items;
+      for (let guard = 0; guard < 12; guard += 1) {
+        const live = await refreshCheckoutStockShortage(working, token);
+        const shortage = live || findCartStockShortage(working);
+        if (!shortage) return working;
+        const ok = await confirmStockShortage(shortage, stockConfirmCopy(shortage));
+        if (!ok) return null;
+        working = applyStockShortageToItems(working, shortage);
+        syncCartToShortage(shortage);
+        if (!working.length) {
+          setError(t('checkout.errorEmptyCart'));
+          setSlipLocalUri(null);
+          return null;
+        }
+      }
+      return working;
+    },
+    [stockConfirmCopy, syncCartToShortage, t, token],
+  );
 
   const today = useMemo(() => new Date(), []);
 
@@ -315,10 +356,8 @@ export default function CheckoutScreen() {
 
   const pickSlip = async () => {
     /** Never encourage KPay slip upload when this shop already cannot fulfill. */
-    const liveShortage = await refreshCheckoutStockShortage(checkoutItems, token);
-    const shortage = liveShortage || cartStockShortage;
-    if (shortage) {
-      setError(formatStockError(shortage));
+    const resolved = await resolveStockForCheckout(checkoutItems);
+    if (!resolved) {
       setSlipLocalUri(null);
       return;
     }
@@ -365,12 +404,10 @@ export default function CheckoutScreen() {
     setIsSubmitting(true);
 
     try {
-      /** Stock first — never upload a KPay slip for an order that will be declined. */
-      const liveShortage = await refreshCheckoutStockShortage(checkoutItems, token);
-      const shortage = liveShortage || findCartStockShortage(checkoutItems);
-      if (shortage) {
+      /** Stock first — Yes adjusts qty / removes OOS; No aborts. */
+      const resolvedItems = await resolveStockForCheckout(checkoutItems);
+      if (!resolvedItems) {
         setSlipLocalUri(null);
-        setError(formatStockError(shortage));
         return;
       }
 
@@ -417,7 +454,7 @@ export default function CheckoutScreen() {
         buyerPhone: user?.phone || user?.login || undefined,
         pickupPointId:
           selection.fulfillmentMethod === 'pickup' ? String(selection.pickupPointId) : '',
-        items: checkoutItems.map((item) => ({
+        items: resolvedItems.map((item) => ({
           product_id: String(item.product.id),
           quantity: item.quantity,
           shop_id: item.product.shopId,
@@ -432,29 +469,98 @@ export default function CheckoutScreen() {
       setPromptStoreRating(canAskRating);
       setShowSuccessModal(true);
     } catch (err) {
-      const raw = err instanceof Error ? err.message.trim() : '';
-      const withAvail = raw.match(
-        /^Not enough stock for (.+?)\.\s*You can order up to (\d+)\.?$/i,
-      );
-      const bare = !withAvail ? raw.match(/^Not enough stock for (.+)$/i) : null;
-      if (withAvail || bare) {
-        const name = (withAvail?.[1] || bare?.[1] || '').trim();
-        let available =
-          withAvail?.[2] != null ? Number(withAvail[2]) : undefined;
-        if (available == null) {
-          const hit = checkoutItems.find((i) => i.product.name === name);
-          if (hit?.product.stock != null) {
-            available = Math.max(0, Math.floor(Number(hit.product.stock) || 0));
-          }
+      const stockFromApi =
+        err instanceof OrderApiError && err.code === 'insufficient_stock'
+          ? ({
+              productId: String(
+                err.details?.productId ||
+                  checkoutItems.find(
+                    (i) => i.product.name === err.details?.productName,
+                  )?.product.id ||
+                  '',
+              ),
+              name: String(err.details?.productName || '').trim() || 'item',
+              available: Math.max(0, Math.floor(Number(err.details?.available) || 0)),
+              requested:
+                checkoutItems.find(
+                  (i) =>
+                    String(i.product.id) === String(err.details?.productId) ||
+                    i.product.name === err.details?.productName,
+                )?.quantity ?? 1,
+            } satisfies StockShortage)
+          : null;
+
+      if (stockFromApi?.productId) {
+        const ok = await confirmStockShortage(
+          stockFromApi,
+          stockConfirmCopy(stockFromApi),
+        );
+        if (ok) {
+          syncCartToShortage(stockFromApi);
+          setSlipLocalUri(null);
+          setError('');
+          setIsSubmitting(false);
+          setTimeout(() => {
+            void handleCheckout();
+          }, 50);
+          return;
         }
         setError(
-          available != null
-            ? t('checkout.errorNotEnoughStock', { name, available })
-            : t('checkout.errorNotEnoughStockName', { name }),
+          t('checkout.errorNotEnoughStock', {
+            name: stockFromApi.name,
+            available: stockFromApi.available,
+          }),
         );
       } else {
-        const message = getUserFacingError(err, t('errors.checkoutFailed'), t);
-        if (message) setError(message);
+        const raw = err instanceof Error ? err.message.trim() : '';
+        const withAvail = raw.match(
+          /^Not enough stock for (.+?)\.\s*You can order up to (\d+)\.?$/i,
+        );
+        const bare = !withAvail ? raw.match(/^Not enough stock for (.+)$/i) : null;
+        if (withAvail || bare) {
+          const name = (withAvail?.[1] || bare?.[1] || '').trim();
+          const available =
+            withAvail?.[2] != null
+              ? Number(withAvail[2])
+              : Math.max(
+                  0,
+                  Math.floor(
+                    Number(
+                      checkoutItems.find((i) => i.product.name === name)?.product
+                        .stock,
+                    ) || 0,
+                  ),
+                );
+          const hit = checkoutItems.find((i) => i.product.name === name);
+          const shortage: StockShortage = {
+            productId: String(hit?.product.id || ''),
+            name,
+            available,
+            requested: hit?.quantity ?? 1,
+          };
+          if (shortage.productId) {
+            const ok = await confirmStockShortage(
+              shortage,
+              stockConfirmCopy(shortage),
+            );
+            if (ok) {
+              syncCartToShortage(shortage);
+              setSlipLocalUri(null);
+              setError('');
+              setIsSubmitting(false);
+              setTimeout(() => {
+                void handleCheckout();
+              }, 50);
+              return;
+            }
+          }
+          setError(
+            t('checkout.errorNotEnoughStock', { name, available }),
+          );
+        } else {
+          const message = getUserFacingError(err, t('errors.checkoutFailed'), t);
+          if (message) setError(message);
+        }
       }
     } finally {
       setIsSubmitting(false);
@@ -707,7 +813,7 @@ export default function CheckoutScreen() {
               : t('checkout.payOnReceive')}
           </Text>
 
-          {walletSelected && !cartStockShortage ? (
+          {walletSelected ? (
             <View style={styles.walletBlock}>
               {walletQrUri ? (
                 <Image source={{ uri: walletQrUri }} style={styles.walletQr} resizeMode="contain" />
@@ -814,8 +920,7 @@ export default function CheckoutScreen() {
             isSubmitting ||
             fulfillmentClosed ||
             !checkoutShopId ||
-            !fulfillmentMethod ||
-            Boolean(cartStockShortage)
+            !fulfillmentMethod
           }
           contentStyle={styles.submitButton}>
           {t('checkout.placeOrder')}
