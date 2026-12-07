@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductCard, ProductListItem } from '@/components/products/product-card';
 import { useAuth } from '@/contexts/auth-context';
 import { useLanguage } from '@/contexts/language-context';
+import { useProductQuickView } from '@/contexts/product-quick-view-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useResponsive } from '@/hooks/use-responsive';
 import { getUserFacingError } from '@/services/auth-error';
@@ -38,6 +39,7 @@ export default function ShopCatalogScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const colors = useAppColors();
+  const { openProductQuickView } = useProductQuickView();
   const { isDark } = useThemeMode();
   const { token } = useAuth();
   const { t, fs, lh, language } = useLanguage();
@@ -130,7 +132,7 @@ export default function ShopCatalogScreen() {
 
   const openDetail = (item: Product) => {
     rememberProductPreview(item);
-    router.push(`/product/${encodeURIComponent(item.id)}` as Href);
+    openProductQuickView(item);
   };
 
   const displayName = shop?.name || nameParam || t('messages.shopFallback');

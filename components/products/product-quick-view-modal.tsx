@@ -1,0 +1,518 @@
+import { Image } from 'expo-image';
+import { useEffect, useState } from 'react';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Button } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, type Href } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+
+import { ProductFoodInfoSheet } from '@/components/product-food-info-sheet';
+import { ProductRibbonBadge } from '@/components/products/product-ribbon';
+import { QuantityStepper } from '@/components/quantity-stepper';
+import { useCart } from '@/contexts/cart-context';
+import { useLanguage } from '@/contexts/language-context';
+import { useAppColors, useThemeMode } from '@/contexts/theme-context';
+import { useWishlist } from '@/contexts/wishlist-context';
+import { setPendingChatProduct } from '@/services/chat-pending';
+import { rememberProductPreview } from '@/services/product-preview-cache';
+import type { Product } from '@/types/product';
+import {
+  compareAtForQty,
+  formatPrice,
+  getProductImageUri,
+  priceChannelLabel,
+  unitPriceForQty,
+  wholesaleQtyHint,
+} from '@/types/product';
+import { hapticLight, hapticSuccess } from '@/utils/haptics';
+
+type Props = {
+  product: Product | null;
+  onClose: () => void;
+};
+
+/**
+ * Centered buy popup — card tap opens this instead of the full PDP.
+ */
+export function ProductQuickViewModal({ product, onClose }: Props) {
+  const visible = Boolean(product);
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const colors = useAppColors();
+  const { isDark } = useThemeMode();
+  const { language, t, fs } = useLanguage();
+  const { addToCart } = useCart();
+  const { isSaved, toggle: toggleWishlist } = useWishlist();
+  const [qty, setQty] = useState(1);
+  const [justAdded, setJustAdded] = useState(false);
+
+  useEffect(() => {
+    if (!product) return;
+    setQty(1);
+    setJustAdded(false);
+  }, [product?.id]);
+
+  useEffect(() => {
+    if (!justAdded) return;
+    const timer = setTimeout(() => setJustAdded(false), 3500);
+    return () => clearTimeout(timer);
+  }, [justAdded]);
+
+  if (!visible || !product) return null;
+
+  const saved = isSaved(product.id);
+  const unitPrice = unitPriceForQty(product, qty);
+  const compareAt = compareAtForQty(product, qty);
+  const channelLabel = priceChannelLabel(product, t, qty);
+  const qtyHint = wholesaleQtyHint(product, qty, t);
+  const stockMax =
+    product.stock != null && product.stock >= 0 && !product.sellWhenOutOfStock
+      ? Math.max(0, Math.floor(product.stock))
+      : undefined;
+  const orderable =
+    product.canOrder !== false &&
+    (stockMax == null || stockMax > 0 || product.sellWhenOutOfStock === true);
+  const buttonTotal = unitPrice * qty;
+  const titleSize = 18;
+  const titleLh = 32;
+
+  const cardShadow =
+    Platform.OS === 'web'
+      ? ({
+          boxShadow: isDark
+            ? '0 24px 64px rgba(0,0,0,0.45)'
+            : '0 20px 50px rgba(15, 40, 34, 0.18)',
+        } as const)
+      : {
+          shadowColor: '#0c1f1a',
+          shadowOpacity: isDark ? 0.45 : 0.16,
+          shadowRadius: 28,
+          shadowOffset: { width: 0, height: 14 },
+          elevation: 18,
+        };
+
+  function onQtyChange(n: number) {
+    if (stockMax == null) {
+      setQty(Math.max(1, n));
+      return;
+    }
+    setQty(Math.min(Math.max(1, n), Math.max(1, stockMax)));
+  }
+
+  function handleAddToCart() {
+    if (!orderable) return;
+    const capped =
+      stockMax == null ? qty : Math.min(Math.max(1, qty), Math.max(1, stockMax));
+    if (stockMax != null && stockMax <= 0 && !product.sellWhenOutOfStock) return;
+    hapticSuccess();
+    addToCart(product, capped);
+    setJustAdded(true);
+  }
+
+  function handleMessageShop() {
+    if (!product.shopId) return;
+    hapticLight();
+    setPendingChatProduct(product.shopId, {
+      productId: product.productId || product.id,
+      name: product.name,
+      priceLabel: formatPrice(unitPrice),
+      imageUrl: getProductImageUri(product) || undefined,
+    });
+    onClose();
+    router.push(`/chat/${encodeURIComponent(product.shopId)}` as Href);
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable
+        style={[
+          styles.backdrop,
+          {
+            backgroundColor: isDark ? 'rgba(0,0,0,0.62)' : 'rgba(12, 31, 26, 0.48)',
+            paddingTop: Math.max(insets.top, 20),
+            paddingBottom: Math.max(insets.bottom, 20),
+          },
+        ]}
+        onPress={onClose}>
+        <Pressable
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              ...cardShadow,
+            },
+          ]}
+          onPress={(e) => e.stopPropagation?.()}>
+          <View style={[styles.imageWrap, { backgroundColor: colors.inputBg }]}>
+            <Image
+              source={{ uri: getProductImageUri(product) }}
+              style={styles.image}
+              contentFit="cover"
+              transition={150}
+            />
+            {product.ribbon ? <ProductRibbonBadge ribbon={product.ribbon} /> : null}
+            <View style={styles.imageActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={saved ? t('wishlist.remove') : t('wishlist.add')}
+                onPress={() => {
+                  hapticLight();
+                  toggleWishlist(product);
+                }}
+                style={[
+                  styles.roundBtn,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(20,28,26,0.78)'
+                      : 'rgba(252,253,251,0.92)',
+                    borderColor: colors.border,
+                  },
+                ]}>
+                <MaterialIcons
+                  name={saved ? 'favorite' : 'favorite-border'}
+                  size={18}
+                  color={saved ? colors.danger : colors.text}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('common.close')}
+                onPress={onClose}
+                style={[
+                  styles.roundBtn,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(20,28,26,0.78)'
+                      : 'rgba(252,253,251,0.92)',
+                    borderColor: colors.border,
+                  },
+                ]}>
+                <MaterialIcons name="close" size={18} color={colors.text} />
+              </Pressable>
+            </View>
+          </View>
+
+          <ScrollView
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}>
+            {product.shopName ? (
+              <Text
+                style={{
+                  color: colors.primary,
+                  fontSize: fs(11),
+                  fontWeight: '600',
+                  marginBottom: 4,
+                }}
+                numberOfLines={1}>
+                {product.shopName}
+              </Text>
+            ) : null}
+            <Text
+              style={{
+                color: colors.text,
+                fontSize: titleSize,
+                lineHeight: titleLh,
+                fontWeight: '700',
+              }}
+              numberOfLines={3}>
+              {product.name}
+            </Text>
+
+            <View
+              style={[styles.pricePanel, { backgroundColor: colors.primaryMuted }]}>
+              <Text
+                style={{
+                  color: colors.textMuted,
+                  fontSize: fs(11),
+                  fontWeight: '600',
+                  marginBottom: 2,
+                }}
+                numberOfLines={1}>
+                {channelLabel}
+              </Text>
+              <Text
+                style={{
+                  color: colors.primary,
+                  fontSize: fs(20),
+                  fontWeight: '700',
+                }}>
+                {formatPrice(unitPrice)}
+              </Text>
+              {compareAt != null ? (
+                <Text
+                  style={{
+                    color: colors.textMuted,
+                    fontSize: fs(13),
+                    marginTop: 2,
+                    textDecorationLine: 'line-through',
+                  }}>
+                  {formatPrice(compareAt)}
+                </Text>
+              ) : null}
+              {qtyHint ? (
+                <Text
+                  style={{
+                    color: colors.textMuted,
+                    fontSize: fs(11),
+                    lineHeight: language === 'my' ? 18 : 15,
+                    marginTop: 6,
+                    textAlign: 'center',
+                  }}>
+                  {qtyHint}
+                </Text>
+              ) : null}
+            </View>
+
+            {orderable ? (
+              <View style={styles.qtyRow}>
+                <Text style={{ color: colors.textMuted, fontSize: fs(12), fontWeight: '600' }}>
+                  {language === 'my' ? 'အရေအတွက်' : 'Quantity'}
+                </Text>
+                <QuantityStepper
+                  value={qty}
+                  onChange={onQtyChange}
+                  min={1}
+                  max={stockMax}
+                  borderColor={colors.border}
+                  backgroundColor={colors.surface}
+                  textColor={colors.text}
+                  fontSize={15}
+                  iconSize={18}
+                />
+              </View>
+            ) : (
+              <Text
+                style={{
+                  color: colors.textMuted,
+                  fontSize: fs(13),
+                  fontWeight: '700',
+                  marginTop: 14,
+                }}>
+                {language === 'my' ? 'ပစ္စည်းပြတ်' : 'Out of stock'}
+              </Text>
+            )}
+
+            {product.foodInfo?.enabled ? (
+              <View style={{ marginTop: 12 }}>
+                <ProductFoodInfoSheet
+                  foodInfo={product.foodInfo}
+                  labels={{
+                    ingredients:
+                      language === 'my'
+                        ? 'Ingredients | ပါဝင်ပစ္စည်းများ'
+                        : 'Ingredients',
+                    allergen:
+                      language === 'my'
+                        ? 'Allergen Information | ဓာတ်မတည့်မှုဆိုင်ရာ အချက်အလက်'
+                        : 'Allergen Information',
+                    nutrition:
+                      language === 'my'
+                        ? 'Nutrition Facts | အာဟာရဆိုင်ရာ အချက်အလက်'
+                        : 'Nutrition Facts',
+                    serving: language === 'my' ? 'တစ်ကြိမ်စားပမာဏ' : 'Serving size',
+                    energy: language === 'my' ? 'စွမ်းအင်' : 'Energy',
+                    fat: language === 'my' ? 'အဆီ' : 'Fat',
+                    sodium: language === 'my' ? 'ဆိုဒီယမ်' : 'Sodium',
+                    storage:
+                      language === 'my'
+                        ? 'Storage Instructions | သိမ်းဆည်းရန် ညွှန်ကြားချက်'
+                        : 'Storage Instructions',
+                    disclaimer:
+                      language === 'my'
+                        ? 'အထက်ပါ အချက်အလက်များသည် နမူနာသာဖြစ်သည်။'
+                        : 'Information is provided by the merchant.',
+                  }}
+                />
+              </View>
+            ) : null}
+          </ScrollView>
+
+          <View
+            style={[
+              styles.footer,
+              { borderTopColor: colors.border, backgroundColor: colors.surface },
+            ]}>
+            {justAdded ? (
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  router.push('/(tabs)/cart' as Href);
+                }}
+                style={[styles.addedBanner, { backgroundColor: colors.primaryMuted }]}>
+                <View
+                  style={[styles.checkDot, { backgroundColor: colors.primary }]}>
+                  <MaterialIcons name="check" size={14} color="#fff" />
+                </View>
+                <Text
+                  style={{
+                    flex: 1,
+                    color: colors.text,
+                    fontSize: fs(12),
+                    fontWeight: '600',
+                  }}>
+                  {t('products.addedToCart', { name: product.name })}
+                </Text>
+                <Text
+                  style={{ color: colors.primary, fontSize: fs(12), fontWeight: '700' }}>
+                  {t('cart.title')}
+                </Text>
+              </Pressable>
+            ) : null}
+            <View style={styles.footerRow}>
+              {product.shopId ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={handleMessageShop}
+                  style={[
+                    styles.msgBtn,
+                    {
+                      backgroundColor: colors.inputBg,
+                      borderColor: colors.border,
+                    },
+                  ]}>
+                  <MaterialIcons name="chat" size={20} color={colors.primary} />
+                </Pressable>
+              ) : null}
+              <Button
+                mode="contained"
+                icon="cart"
+                onPress={handleAddToCart}
+                disabled={!orderable}
+                style={styles.addBtn}
+                contentStyle={{ height: 48 }}
+                labelStyle={{ fontSize: fs(13), fontWeight: '700' }}>
+                {orderable
+                  ? `${language === 'my' ? 'ထည့်ရန်' : 'Add'} · ${formatPrice(buttonTotal)}`
+                  : language === 'my'
+                    ? 'ပစ္စည်းပြတ်'
+                    : 'Out of stock'}
+              </Button>
+            </View>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/** Helper for screens that still want preview cache + popup. */
+export function openProductAsQuickView(
+  product: Product,
+  open: (p: Product) => void,
+) {
+  rememberProductPreview(product);
+  open(product);
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+  },
+  card: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '90%',
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  imageWrap: {
+    width: '100%',
+    aspectRatio: 1.15,
+    maxHeight: 280,
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
+  imageActions: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  roundBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  scroll: {
+    flexGrow: 0,
+    maxHeight: 320,
+  },
+  scrollContent: {
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  pricePanel: {
+    marginTop: 14,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  qtyRow: {
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 14,
+  },
+  addedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  checkDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  msgBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addBtn: {
+    flex: 1,
+    borderRadius: 14,
+  },
+});

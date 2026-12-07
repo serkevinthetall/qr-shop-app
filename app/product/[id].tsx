@@ -18,6 +18,7 @@ import { useCart } from '@/contexts/cart-context';
 import { useAuth } from '@/contexts/auth-context';
 import { ProductRibbonBadge } from '@/components/products/product-ribbon';
 import { useLanguage } from '@/contexts/language-context';
+import { useProductQuickView } from '@/contexts/product-quick-view-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -49,6 +50,7 @@ export default function ProductDetailScreen() {
   const { token } = useAuth();
   const { addToCart } = useCart();
   const { isSaved, toggle: toggleWishlist } = useWishlist();
+  const { openProductQuickView } = useProductQuickView();
   const { id } = useLocalSearchParams<{ id: string }>();
   const productId = String(id ?? '');
   const saved = isSaved(productId);
@@ -261,7 +263,7 @@ export default function ProductDetailScreen() {
 
   const openSimilarProduct = (item: Product) => {
     rememberProductPreview(item);
-    router.push(`/product/${item.id}` as Href);
+    openProductQuickView(item);
   };
 
   if (isLoading && !product) {

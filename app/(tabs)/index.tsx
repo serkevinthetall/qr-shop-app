@@ -40,6 +40,7 @@ import { takeCatalogBootstrap } from '@/services/catalog-bootstrap';
 import { getUserFacingError } from '@/services/auth-error';
 import { onCatalogRefreshRequested } from '@/services/catalog-events';
 import { fetchPartnerTags } from '@/services/customer-api';
+import { useProductQuickView } from '@/contexts/product-quick-view-context';
 import { rememberProductPreview } from '@/services/product-preview-cache';
 import { fetchCategories, fetchProductPrices, fetchProducts, searchProducts } from '@/services/product-api';
 import {
@@ -68,6 +69,7 @@ function readBootstrapSeed() {
 
 export default function ProductsScreen() {
   const router = useRouter();
+  const { openProductQuickView } = useProductQuickView();
   const colors = useAppColors();
   const { isDark } = useThemeMode();
   const insets = useSafeAreaInsets();
@@ -852,7 +854,7 @@ export default function ProductsScreen() {
 
             const openDetail = () => {
               rememberProductPreview(item);
-              router.push(`/product/${item.id}` as Href);
+              openProductQuickView(item);
             };
 
             return viewMode === 'list' ? (

@@ -39,6 +39,7 @@ import { NetworkProvider } from '@/contexts/network-context';
 import { NotificationProvider } from '@/contexts/notification-context';
 import { ThemeProvider, useThemeMode } from '@/contexts/theme-context';
 import { WebNavProvider } from '@/contexts/web-nav-context';
+import { ProductQuickViewProvider } from '@/contexts/product-quick-view-context';
 import { WishlistProvider } from '@/contexts/wishlist-context';
 import { initAppAnalytics, trackAppOpen } from '@/services/analytics';
 import { initSslPinning } from '@/services/ssl-pinning';
@@ -201,11 +202,13 @@ export default function RootLayout() {
                   <ChatProvider>
                     <CartProvider>
                       <WishlistProvider>
-                        <WebNavProvider>
-                          <NotificationBootstrap />
-                          <RootNavigator />
-                          <WebNavDrawer />
-                        </WebNavProvider>
+                        <ProductQuickViewProvider>
+                          <WebNavProvider>
+                            <NotificationBootstrap />
+                            <RootNavigator />
+                            <WebNavDrawer />
+                          </WebNavProvider>
+                        </ProductQuickViewProvider>
                       </WishlistProvider>
                     </CartProvider>
                   </ChatProvider>

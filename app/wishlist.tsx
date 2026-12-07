@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DetailHeaderBar } from '@/components/detail-header-bar';
 import { ProductCard } from '@/components/products/product-card';
 import { useLanguage } from '@/contexts/language-context';
+import { useProductQuickView } from '@/contexts/product-quick-view-context';
 import { useAppColors } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -19,6 +20,7 @@ export default function WishlistScreen() {
   const router = useRouter();
   const colors = useAppColors();
   const { t, fs, lh } = useLanguage();
+  const { openProductQuickView } = useProductQuickView();
   const { items, count, hasItems, clear } = useWishlist();
   const { horizontalPadding, contentMaxWidth, gridGap, gridColumns, width } =
     useResponsive();
@@ -38,7 +40,7 @@ export default function WishlistScreen() {
 
   const openDetail = (item: Product) => {
     rememberProductPreview(item);
-    router.push(`/product/${encodeURIComponent(item.id)}` as Href);
+    openProductQuickView(item);
   };
 
   return (
