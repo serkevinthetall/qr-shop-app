@@ -34,6 +34,11 @@ export type Product = {
   /** Retail unit when API also exposes wholesale for this viewer. */
   priceB2cKs?: number | null;
   priceB2bKs?: number | null;
+  /**
+   * Price-list SKU with no list wholesale for this phone —
+   * cards show “Wholesale not available” (no shared B2B fallback).
+   */
+  wholesaleUnavailable?: boolean;
   wholesaleMinQty?: number | null;
   stock?: number;
   /** Stay buyable at stock 0 (Odoo-style sell out of stock). */
@@ -102,6 +107,7 @@ type PricedProduct = Pick<
   | 'list_price'
   | 'priceB2cKs'
   | 'priceB2bKs'
+  | 'wholesaleUnavailable'
   | 'wholesaleMinQty'
   | 'compare_at'
   | 'compare_at_b2b'
@@ -112,6 +118,9 @@ export function retailKs(product: PricedProduct): number | null {
   if (product.priceB2cKs != null && product.priceB2cKs > 0) {
     return Math.floor(product.priceB2cKs);
   }
+  if (product.wholesaleUnavailable) {
+    return product.list_price > 0 ? Math.floor(product.list_price) : null;
+  }
   if (product.priceB2bKs == null || product.priceB2bKs <= 0) {
     return product.list_price > 0 ? Math.floor(product.list_price) : null;
   }
@@ -119,6 +128,7 @@ export function retailKs(product: PricedProduct): number | null {
 }
 
 export function wholesaleKs(product: PricedProduct): number | null {
+  if (product.wholesaleUnavailable) return null;
   if (product.priceB2bKs != null && product.priceB2bKs > 0) {
     return Math.floor(product.priceB2bKs);
   }

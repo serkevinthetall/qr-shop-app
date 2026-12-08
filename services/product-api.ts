@@ -56,10 +56,13 @@ function mapAppProduct(row: MallRow): Product {
     row.priceB2cKs != null && Number(row.priceB2cKs) > 0
       ? Number(row.priceB2cKs)
       : null;
+  const wholesaleUnavailable = row.wholesaleUnavailable === true;
   const priceB2bKs =
-    row.priceB2bKs != null && Number(row.priceB2bKs) > 0
-      ? Number(row.priceB2bKs)
-      : null;
+    wholesaleUnavailable
+      ? null
+      : row.priceB2bKs != null && Number(row.priceB2bKs) > 0
+        ? Number(row.priceB2bKs)
+        : null;
   const compareAtKs =
     row.compareAtKs != null &&
     Number(row.compareAtKs) > 0 &&
@@ -94,6 +97,7 @@ function mapAppProduct(row: MallRow): Product {
     list_price: listPrice,
     priceB2cKs,
     priceB2bKs,
+    wholesaleUnavailable: wholesaleUnavailable || undefined,
     wholesaleMinQty,
     stock,
     sellWhenOutOfStock: row.sellWhenOutOfStock === true,
