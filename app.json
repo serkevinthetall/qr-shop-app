@@ -2,7 +2,7 @@
   "expo": {
     "name": "QR Shop",
     "slug": "qr-shop-app",
-    "version": "1.4.9",
+    "version": "1.4.10",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "qrapp",
@@ -24,11 +24,11 @@
           "remote-notification"
         ]
       },
-      "buildNumber": "36"
+      "buildNumber": "37"
     },
     "android": {
       "package": "com.qrshop.myanmar",
-      "versionCode": 36,
+      "versionCode": 37,
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.qrshop.myanmar",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {

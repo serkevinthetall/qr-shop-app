@@ -14,9 +14,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ProductCard, ProductListItem } from '@/components/products/product-card';
+import { ShopBottomNav } from '@/components/shop-bottom-nav';
 import { useAuth } from '@/contexts/auth-context';
 import { useLanguage } from '@/contexts/language-context';
-import { useProductQuickView } from '@/contexts/product-quick-view-context';
+import { useOptionalProductQuickView } from '@/contexts/product-quick-view-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useResponsive } from '@/hooks/use-responsive';
 import { getUserFacingError } from '@/services/auth-error';
@@ -39,12 +40,12 @@ export default function ShopCatalogScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const colors = useAppColors();
-  const { openProductQuickView } = useProductQuickView();
+  const productQuickView = useOptionalProductQuickView();
   const { isDark } = useThemeMode();
   const { token } = useAuth();
   const { t, fs, lh, language } = useLanguage();
   const isMyanmar = language === 'my';
-  const { horizontalPadding, contentMaxWidth, gridGap, width, isWebsiteLayout } =
+  const { horizontalPadding, contentMaxWidth, gridGap, width, isWebsiteLayout, showBottomNav } =
     useResponsive();
   const params = useLocalSearchParams<{ shopId: string; name?: string; logo?: string }>();
   const shopId = typeof params.shopId === 'string' ? decodeURIComponent(params.shopId) : '';
@@ -132,7 +133,11 @@ export default function ShopCatalogScreen() {
 
   const openDetail = (item: Product) => {
     rememberProductPreview(item);
-    openProductQuickView(item);
+    if (productQuickView) {
+      productQuickView.openProductQuickView(item);
+      return;
+    }
+    router.push(`/product/${encodeURIComponent(item.id)}` as Href);
   };
 
   const displayName = shop?.name || nameParam || t('messages.shopFallback');
@@ -151,8 +156,11 @@ export default function ShopCatalogScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 28) }}
-        keyboardShouldPersistTaps="handled">
+        contentContainerStyle={{
+          paddingBottom: showBottomNav ? 24 + 64 + insets.bottom : Math.max(insets.bottom, 28),
+        }}
+        keyboardShouldPersistTaps="handled"
+        style={{ flex: 1 }}>
         {/* Cover / brand strip — same idea as Marketplace /s/:shopId */}
         {coverUrl ? (
           <View style={{ width: '100%', height: coverH }}>
@@ -426,6 +434,7 @@ export default function ShopCatalogScreen() {
           </View>
         )}
       </ScrollView>
+      <ShopBottomNav />
     </View>
   );
 }

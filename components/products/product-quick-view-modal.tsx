@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image as ExpoImage } from 'expo-image';
 import { useEffect, useState } from 'react';
 import {
   Modal,
@@ -118,21 +118,48 @@ export function ProductQuickViewModal({ product, onClose }: Props) {
   }
 
   function handleMessageShop() {
-    if (!product.shopId) return;
+    const shopId = resolveShopId();
+    if (!shopId) return;
     hapticLight();
-    setPendingChatProduct(product.shopId, {
+    setPendingChatProduct(shopId, {
       productId: product.productId || product.id,
       name: product.name,
       priceLabel: formatPrice(unitPrice),
       imageUrl: getProductImageUri(product) || undefined,
     });
+    router.push(`/chat/${encodeURIComponent(shopId)}` as Href);
     onClose();
-    router.push(`/chat/${encodeURIComponent(product.shopId)}` as Href);
+  }
+
+  function resolveShopId() {
+    const direct = String(product.shopId || '').trim();
+    if (direct) return direct;
+    // Mall composite id: shopId__productId
+    const composite = String(product.id || '');
+    const sep = composite.indexOf('__');
+    return sep > 0 ? composite.slice(0, sep) : '';
+  }
+
+  function openShop() {
+    const shopId = resolveShopId();
+    if (!shopId) return;
+    hapticLight();
+    const qs = new URLSearchParams();
+    const name = product.shopName?.trim();
+    if (name) qs.set('name', name);
+    const q = qs.toString();
+    const href =
+      `/shop/${encodeURIComponent(shopId)}${q ? `?${q}` : ''}` as Href;
+    onClose();
+    // Soft navigate after modal close — keeps auth session (no full remount → login).
+    setTimeout(() => {
+      router.push(href);
+    }, 50);
   }
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
+      <View
         style={[
           styles.backdrop,
           {
@@ -141,26 +168,34 @@ export function ProductQuickViewModal({ product, onClose }: Props) {
             paddingBottom: Math.max(insets.bottom, 20),
           },
         ]}
-        onPress={onClose}>
+        pointerEvents="box-none">
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('common.close')}
+          onPress={onClose}
+          style={[StyleSheet.absoluteFill, { zIndex: 0 }]}
+        />
+        <View
           style={[
             styles.card,
             {
               backgroundColor: colors.surface,
               borderColor: colors.border,
+              zIndex: 2,
               ...cardShadow,
             },
           ]}
-          onPress={(e) => e.stopPropagation?.()}>
+          pointerEvents="auto">
           <View style={[styles.imageWrap, { backgroundColor: colors.inputBg }]}>
-            <Image
+            <ExpoImage
               source={{ uri: getProductImageUri(product) }}
-              style={styles.image}
+              style={styles.imageFill}
               contentFit="contain"
+              contentPosition="center"
               transition={150}
             />
             {product.ribbon ? <ProductRibbonBadge ribbon={product.ribbon} /> : null}
-            <View style={styles.imageActions}>
+            <View style={styles.imageActions} pointerEvents="box-none">
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={saved ? t('wishlist.remove') : t('wishlist.add')}
@@ -208,16 +243,24 @@ export function ProductQuickViewModal({ product, onClose }: Props) {
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}>
             {product.shopName ? (
-              <Text
-                style={{
-                  color: colors.primary,
-                  fontSize: fs(11),
-                  fontWeight: '600',
-                  marginBottom: 4,
-                }}
-                numberOfLines={1}>
-                {product.shopName}
-              </Text>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={product.shopName}
+                disabled={!resolveShopId()}
+                onPress={openShop}
+                hitSlop={12}
+                style={{ marginBottom: 6, alignSelf: 'flex-start' }}>
+                <Text
+                  style={{
+                    color: colors.primary,
+                    fontSize: fs(12),
+                    fontWeight: '700',
+                    textDecorationLine: 'underline',
+                  }}
+                  numberOfLines={1}>
+                  {product.shopName}
+                </Text>
+              </Pressable>
             ) : null}
             <Text
               style={{
@@ -403,8 +446,8 @@ export function ProductQuickViewModal({ product, onClose }: Props) {
               </Button>
             </View>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -433,15 +476,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: 'hidden',
   },
+  /**
+   * Real bug: width:'100%' + aspectRatio:1 + maxHeight:320 makes Yoga shrink the
+   * wrap to a square shorter than the card width, then leave that square on the
+   * LEFT. Full-width fixed height + absolute contain image → photo sits middle.
+   */
   imageWrap: {
     width: '100%',
-    minHeight: 180,
-    maxHeight: 320,
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    height: 280,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  image: {
+  imageFill: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
     width: '100%',
     height: '100%',
   },
@@ -449,6 +500,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     right: 12,
+    zIndex: 2,
     flexDirection: 'row',
     gap: 8,
   },

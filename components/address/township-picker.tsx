@@ -161,9 +161,12 @@ export function TownshipPicker({
     setTownshipOpen(false);
   };
 
-  const fieldBorder = error
+  const fieldBorder = error ? colors.danger : colors.border;
+  const stateBorder =
+    error ? colors.danger : stateOpen ? colors.primary : colors.border;
+  const townshipBorder = error
     ? colors.danger
-    : stateKey || selectedTownship?.id
+    : townshipOpen
       ? colors.primary
       : colors.border;
 
@@ -196,15 +199,19 @@ export function TownshipPicker({
           styles.hint,
           {
             color: hintColor,
-            fontSize: fs(rs(11)),
-            lineHeight: lh(11),
+            fontSize: fs(rs(12)),
+            lineHeight: lh(12),
             fontWeight: error ? '600' : '400',
           },
         ]}>
         {hintText}
       </Text>
 
-      <Text style={[styles.fieldLabel, { color: colors.text, fontSize: fs(rs(12)), lineHeight: lh(12) }]}>
+      <Text
+        style={[
+          styles.fieldLabel,
+          { color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13) },
+        ]}>
         {t('township.stateRegion')}
       </Text>
       <View style={styles.block}>
@@ -219,8 +226,8 @@ export function TownshipPicker({
           style={[
             styles.selectField,
             {
-              borderColor: fieldBorder,
-              backgroundColor: stateKey && !error ? colors.primaryMuted : colors.card,
+              borderColor: stateBorder,
+              backgroundColor: colors.card,
             },
           ]}>
           <Text
@@ -228,16 +235,16 @@ export function TownshipPicker({
               styles.selectValue,
               {
                 color: stateKey ? colors.text : colors.textMuted,
-                fontSize: fs(rs(14)),
-                lineHeight: lh(14),
+                fontSize: fs(rs(15)),
+                lineHeight: lh(15),
               },
             ]}
             numberOfLines={1}>
             {stateKey ? stateLabel(stateKey) : t('township.selectState')}
           </Text>
           <MaterialIcons
-            name={stateOpen ? 'arrow-drop-up' : 'arrow-drop-down'}
-            size={rs(24)}
+            name={stateOpen ? 'keyboard-arrow-up' : 'keyboard-arrow-down'}
+            size={rs(22)}
             color={colors.textMuted}
           />
         </Pressable>
@@ -255,7 +262,7 @@ export function TownshipPicker({
                       styles.optionRow,
                       {
                         borderBottomColor: colors.border,
-                        backgroundColor: on ? colors.primaryMuted : colors.card,
+                        backgroundColor: colors.card,
                       },
                     ]}>
                     <Text
@@ -263,15 +270,16 @@ export function TownshipPicker({
                         styles.optionName,
                         {
                           color: on ? colors.primary : colors.text,
-                          fontSize: fs(rs(13)),
-                          lineHeight: lh(13),
+                          fontWeight: on ? '700' : '500',
+                          fontSize: fs(rs(14)),
+                          lineHeight: lh(14),
                         },
                       ]}
                       numberOfLines={1}>
                       {stateLabel(s)}
                     </Text>
                     {on ? (
-                      <Text style={{ color: colors.primary, fontWeight: '700' }}>✓</Text>
+                      <MaterialIcons name="check" size={rs(18)} color={colors.primary} />
                     ) : null}
                   </Pressable>
                 );
@@ -292,7 +300,11 @@ export function TownshipPicker({
 
       {stateKey ? (
         <>
-          <Text style={[styles.fieldLabel, { color: colors.text, fontSize: fs(rs(12)), lineHeight: lh(12) }]}>
+          <Text
+            style={[
+              styles.fieldLabel,
+              { color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13) },
+            ]}>
             {t('township.label')}
           </Text>
           {selectedValid && !townshipOpen ? (
@@ -307,15 +319,20 @@ export function TownshipPicker({
               style={[
                 styles.selectedTownship,
                 {
-                  borderColor: colors.primary,
-                  backgroundColor: colors.primaryMuted,
+                  borderColor: fieldBorder,
+                  backgroundColor: colors.card,
                 },
               ]}>
               <View style={styles.selectedTownshipText}>
                 <Text
                   style={[
                     styles.optionName,
-                    { color: colors.text, fontSize: fs(rs(13)), lineHeight: lh(13) },
+                    {
+                      color: colors.text,
+                      fontWeight: '600',
+                      fontSize: fs(rs(15)),
+                      lineHeight: lh(15),
+                    },
                   ]}
                   numberOfLines={2}>
                   {selectedTownship!.name}
@@ -323,14 +340,14 @@ export function TownshipPicker({
                 <Text
                   style={[
                     styles.optionMeta,
-                    { color: colors.textMuted, fontSize: fs(rs(11)), lineHeight: lh(11) },
+                    { color: colors.textMuted, fontSize: fs(rs(12)), lineHeight: lh(12) },
                   ]}
                   numberOfLines={1}>
                   {stateLabel(selectedTownship!.state)}
                   {selectedTownship!.zip ? ` · ${selectedTownship!.zip}` : ''}
                 </Text>
               </View>
-              <MaterialIcons name="arrow-drop-down" size={rs(24)} color={colors.textMuted} />
+              <MaterialIcons name="keyboard-arrow-down" size={rs(22)} color={colors.textMuted} />
             </Pressable>
           ) : (
             <View style={styles.block}>
@@ -338,7 +355,7 @@ export function TownshipPicker({
                 style={[
                   styles.searchField,
                   {
-                    borderColor: error ? colors.danger : townshipOpen ? colors.primary : colors.border,
+                    borderColor: townshipBorder,
                     backgroundColor: colors.card,
                   },
                 ]}>
@@ -360,7 +377,7 @@ export function TownshipPicker({
                     styles.searchInput,
                     {
                       color: colors.text,
-                      fontSize: fs(rs(14)),
+                      fontSize: fs(rs(15)),
                     },
                   ]}
                   {...inputCaretProps(isDark)}
@@ -375,8 +392,8 @@ export function TownshipPicker({
                   }}
                   style={styles.chevronBtn}>
                   <MaterialIcons
-                    name={townshipOpen ? 'arrow-drop-up' : 'arrow-drop-down'}
-                    size={rs(24)}
+                    name={townshipOpen ? 'keyboard-arrow-up' : 'keyboard-arrow-down'}
+                    size={rs(22)}
                     color={colors.textMuted}
                   />
                 </Pressable>
@@ -393,7 +410,7 @@ export function TownshipPicker({
                     <Text
                       style={[
                         styles.dropdownHeaderText,
-                        { color: colors.textMuted, fontSize: fs(rs(10)), lineHeight: lh(10) },
+                        { color: colors.textMuted, fontSize: fs(rs(11)), lineHeight: lh(11) },
                       ]}
                       numberOfLines={1}>
                       {townshipQuery.trim()
@@ -415,7 +432,7 @@ export function TownshipPicker({
                             styles.optionRow,
                             {
                               borderBottomColor: colors.border,
-                              backgroundColor: on ? colors.primaryMuted : colors.card,
+                              backgroundColor: colors.card,
                             },
                           ]}>
                           <View style={styles.selectedTownshipText}>
@@ -424,8 +441,9 @@ export function TownshipPicker({
                                 styles.optionName,
                                 {
                                   color: on ? colors.primary : colors.text,
-                                  fontSize: fs(rs(13)),
-                                  lineHeight: lh(13),
+                                  fontWeight: on ? '700' : '500',
+                                  fontSize: fs(rs(14)),
+                                  lineHeight: lh(14),
                                 },
                               ]}
                               numberOfLines={2}>
@@ -436,8 +454,8 @@ export function TownshipPicker({
                                 styles.optionMeta,
                                 {
                                   color: colors.textMuted,
-                                  fontSize: fs(rs(11)),
-                                  lineHeight: lh(11),
+                                  fontSize: fs(rs(12)),
+                                  lineHeight: lh(12),
                                 },
                               ]}
                               numberOfLines={1}>
@@ -445,6 +463,9 @@ export function TownshipPicker({
                               {item.zip ? ` · ${item.zip}` : ''}
                             </Text>
                           </View>
+                          {on ? (
+                            <MaterialIcons name="check" size={rs(18)} color={colors.primary} />
+                          ) : null}
                         </Pressable>
                       );
                     })}
@@ -472,23 +493,23 @@ export function TownshipPicker({
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginBottom: 8,
+    marginBottom: 4,
   },
   hint: {
-    marginBottom: 8,
+    marginBottom: 14,
   },
   fieldLabel: {
     marginBottom: 6,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   block: {
-    marginBottom: 12,
+    marginBottom: 14,
   },
   selectField: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    minHeight: 48,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -496,7 +517,7 @@ const styles = StyleSheet.create({
   },
   selectValue: {
     flex: 1,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   chevronBtn: {
     height: 36,
@@ -505,10 +526,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dropdown: {
-    marginTop: 6,
+    marginTop: 8,
     maxHeight: 200,
-    borderWidth: 1,
-    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
     overflow: 'hidden',
   },
   dropdownScroll: {
@@ -518,40 +539,39 @@ const styles = StyleSheet.create({
     maxHeight: 208,
   },
   dropdownHeader: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   dropdownHeaderText: {
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 8,
   },
   optionName: {
-    fontWeight: '600',
+    fontWeight: '500',
   },
   optionMeta: {
     marginTop: 2,
   },
   emptyText: {
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
   selectedTownship: {
-    marginBottom: 8,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    marginBottom: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -562,10 +582,10 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   searchField: {
-    height: 44,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingLeft: 12,
+    minHeight: 48,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingLeft: 14,
     paddingRight: 4,
     flexDirection: 'row',
     alignItems: 'center',
@@ -573,6 +593,6 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     minWidth: 0,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
 });

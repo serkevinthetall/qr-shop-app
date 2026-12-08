@@ -1,15 +1,22 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { Button, HelperText, TextInput } from 'react-native-paper';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, HelperText } from 'react-native-paper';
 
 import { TownshipPicker } from '@/components/address/township-picker';
 import type { Township } from '@/constants/townships';
 import { findTownshipByCity } from '@/constants/townships';
-import { textInputContentStyle, paperTextInputContentStyle, inputCaretProps } from '@/constants/text-input';
+import { MYANMAR_FONTS } from '@/constants/fonts';
+import {
+  paperFieldLabelStyle,
+  paperButtonContentStyle,
+  paperButtonLabelStyle,
+  inputCaretProps,
+  TEXT_INPUT_FONT_SIZE,
+} from '@/constants/text-input';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
-import { useResponsive } from '@/hooks/use-responsive';
 import type { PublishedTownship } from '@/services/address-api';
 import type { Address } from '@/types/address';
+
 export type AddressFormValues = {
   name: string;
   phone: string;
@@ -57,47 +64,80 @@ export function AddressFormFields({
   const { t, fs, lh, language } = useLanguage();
   const colors = useAppColors();
   const { isDark } = useThemeMode();
-  const { rs } = useResponsive();
   const update = (patch: Partial<AddressFormValues>) => {
     onChange({ ...values, ...patch });
   };
 
-  const inputContentStyle =
-    language === 'my' ? paperTextInputContentStyle(language, fs) : textInputContentStyle;
-
   const renderLabel = (text: string) => (
-    <Text style={[styles.fieldLabel, { color: colors.textMuted, fontSize: fs(rs(13)), lineHeight: lh(13) }]}>{text}</Text>
+    <Text style={[paperFieldLabelStyle(language, fs, lh), { color: colors.textMuted }]}>{text}</Text>
+  );
+
+  const fieldTextStyle = [
+    styles.fieldInput,
+    {
+      color: colors.text,
+      fontSize: fs(TEXT_INPUT_FONT_SIZE),
+      fontFamily: language === 'my' ? MYANMAR_FONTS.regular : undefined,
+    },
+  ];
+
+  const renderOutlinedInput = ({
+    value,
+    onChangeText,
+    placeholder,
+    keyboardType,
+    error,
+    autoCapitalize,
+  }: {
+    value: string;
+    onChangeText: (next: string) => void;
+    placeholder?: string;
+    keyboardType?: 'default' | 'phone-pad';
+    error?: boolean;
+    autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  }) => (
+    <View
+      style={[
+        styles.outlinedField,
+        {
+          borderColor: error ? colors.danger : colors.border,
+          backgroundColor: colors.card,
+        },
+      ]}>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textMuted}
+        keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize ?? 'sentences'}
+        style={fieldTextStyle}
+        {...inputCaretProps(isDark)}
+      />
+    </View>
   );
 
   return (
     <View>
       <View style={styles.field}>
         {renderLabel(t('addressForm.label'))}
-        <TextInput
-          value={values.name}
-          onChangeText={(name) => update({ name })}
-          mode="outlined"
-          dense
-          placeholder={t('addressForm.labelPlaceholder')}
-          style={styles.input}
-          contentStyle={inputContentStyle}
-          {...inputCaretProps(isDark)}
-        />
+        {renderOutlinedInput({
+          value: values.name,
+          onChangeText: (name) => update({ name }),
+          placeholder: t('addressForm.labelPlaceholder'),
+          autoCapitalize: 'words',
+        })}
       </View>
       {requirePhone ? (
         <View style={styles.field}>
           {renderLabel(t('addressForm.phone'))}
-          <TextInput
-            value={values.phone}
-            onChangeText={(phone) => update({ phone })}
-            mode="outlined"
-            dense
-            keyboardType="phone-pad"
-            error={!!phoneError}
-            style={styles.input}
-            contentStyle={inputContentStyle}
-            {...inputCaretProps(isDark)}
-          />
+          {renderOutlinedInput({
+            value: values.phone,
+            onChangeText: (phone) => update({ phone }),
+            keyboardType: 'phone-pad',
+            error: !!phoneError,
+            autoCapitalize: 'none',
+          })}
           {phoneError ? <HelperText type="error">{phoneError}</HelperText> : null}
         </View>
       ) : null}
@@ -122,22 +162,23 @@ export function AddressFormFields({
 
       <View style={styles.field}>
         {renderLabel(t('addressForm.street'))}
-        <TextInput
-          value={values.street}
-          onChangeText={(street) => update({ street })}
-          mode="outlined"
-          dense
-          placeholder={t('addressForm.streetPlaceholder')}
-          style={styles.input}
-          contentStyle={inputContentStyle}
-          {...inputCaretProps(isDark)}
-        />
+        {renderOutlinedInput({
+          value: values.street,
+          onChangeText: (street) => update({ street }),
+          placeholder: t('addressForm.streetPlaceholder'),
+        })}
       </View>
 
       {formError ? <HelperText type="error">{formError}</HelperText> : null}
 
       {onSubmit && submitLabel ? (
-        <Button mode="contained" onPress={onSubmit} loading={isSubmitting} disabled={isSubmitting}>
+        <Button
+          mode="contained"
+          onPress={onSubmit}
+          loading={isSubmitting}
+          disabled={isSubmitting}
+          contentStyle={paperButtonContentStyle(language)}
+          labelStyle={paperButtonLabelStyle(language, fs, lh)}>
           {submitLabel}
         </Button>
       ) : null}
@@ -202,13 +243,25 @@ export function addressFormFromAddress(
 
 const styles = StyleSheet.create({
   field: {
-    marginBottom: 8,
+    marginBottom: 14,
   },
-  fieldLabel: {
-    marginBottom: 4,
-    fontWeight: '600',
+  outlinedField: {
+    minHeight: 48,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  input: {
-    marginBottom: 0,
+  fieldInput: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 10,
+    margin: 0,
+    borderWidth: 0,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
+    ...(Platform.OS === 'android'
+      ? { includeFontPadding: false, textAlignVertical: 'center' as const }
+      : null),
   },
 });
