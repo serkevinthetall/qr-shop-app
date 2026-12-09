@@ -46,6 +46,7 @@ import {
     type StockShortage,
 } from '@/services/checkout-stock';
 import { checkoutOrder, OrderApiError } from '@/services/order-api';
+import { peekShopChromeSession } from '@/services/shop-session';
 import {
     fetchShopPayments,
     isWalletPayment,
@@ -934,7 +935,14 @@ export default function CheckoutScreen() {
           if (promptStoreRating) {
             void openStoreReviewPage();
           }
-          router.replace('/(tabs)/orders' as Href);
+          const sessionShopId = peekShopChromeSession();
+          if (sessionShopId && checkoutShopId && sessionShopId === checkoutShopId) {
+            router.replace(
+              `/shop/${encodeURIComponent(checkoutShopId)}` as Href,
+            );
+          } else {
+            router.replace('/(tabs)/orders' as Href);
+          }
         }}
       />
 
