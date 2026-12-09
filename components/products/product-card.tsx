@@ -288,6 +288,8 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
   const wholesale = wholesaleKs(product);
   const minQty = wholesaleMinQtyOf(product);
   const hasWholesale = wholesale != null && wholesale > 0;
+  const showWholesaleColumn =
+    hasWholesale || product.wholesaleUnavailable === true;
   const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
   const retailCompare =
     product.compare_at != null &&
@@ -423,50 +425,60 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
             </Text>
           </Pressable>
 
-          <View
-            style={[
-              styles.gridPriceDivider,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255,255,255,0.35)'
-                  : 'rgba(15, 118, 110, 0.35)',
-              },
-            ]}
-          />
+          {showWholesaleColumn ? (
+            <>
+              <View
+                style={[
+                  styles.gridPriceDivider,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(255,255,255,0.35)'
+                      : 'rgba(15, 118, 110, 0.35)',
+                  },
+                ]}
+              />
 
-          <View style={styles.gridPriceCell}>
-            {hasWholesale ? (
-              <>
-                <Text
-                  style={[styles.gridPriceLabelMuted, { color: colors.textMuted, fontSize: badgeSize }]}
-                  numberOfLines={1}>
-                  {minQty != null && minQty > 0
-                    ? t('products.wholesaleMinShort', { n: minQty })
-                    : t('products.wholesale')}
-                </Text>
-                <View style={styles.footerStripPriceRowCentered}>
-                  <Text
-                    style={[styles.footerStripPrice, { color: stripFg, fontSize: priceSize }]}
-                    numberOfLines={1}>
-                    {formatPrice(wholesale!)}
-                  </Text>
-                  {wsPercent != null ? (
-                    <View style={styles.percentChip}>
-                      <Text style={[styles.percentChipText, { fontSize: badgeSize }]}>
-                        -{wsPercent}%
+              <View style={styles.gridPriceCell}>
+                {hasWholesale ? (
+                  <>
+                    <Text
+                      style={[
+                        styles.gridPriceLabelMuted,
+                        { color: colors.textMuted, fontSize: badgeSize },
+                      ]}
+                      numberOfLines={1}>
+                      {minQty != null && minQty > 0
+                        ? t('products.wholesaleMinShort', { n: minQty })
+                        : t('products.wholesale')}
+                    </Text>
+                    <View style={styles.footerStripPriceRowCentered}>
+                      <Text
+                        style={[styles.footerStripPrice, { color: stripFg, fontSize: priceSize }]}
+                        numberOfLines={1}>
+                        {formatPrice(wholesale!)}
                       </Text>
+                      {wsPercent != null ? (
+                        <View style={styles.percentChip}>
+                          <Text style={[styles.percentChipText, { fontSize: badgeSize }]}>
+                            -{wsPercent}%
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
-                  ) : null}
-                </View>
-              </>
-            ) : (
-              <Text
-                style={[styles.gridPriceLabelMuted, { color: colors.textMuted, fontSize: badgeSize }]}
-                numberOfLines={2}>
-                {t('products.notAvailableWholesale')}
-              </Text>
-            )}
-          </View>
+                  </>
+                ) : (
+                  <Text
+                    style={[
+                      styles.gridPriceLabelMuted,
+                      { color: colors.textMuted, fontSize: badgeSize },
+                    ]}
+                    numberOfLines={2}>
+                    {t('products.notAvailableWholesale')}
+                  </Text>
+                )}
+              </View>
+            </>
+          ) : null}
         </View>
       </View>
     </LiquidSurface>
@@ -495,6 +507,8 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
   const wholesale = wholesaleKs(product);
   const minQty = wholesaleMinQtyOf(product);
   const hasWholesale = wholesale != null && wholesale > 0;
+  const showWholesaleColumn =
+    hasWholesale || product.wholesaleUnavailable === true;
   const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
   const retailCompare =
     product.compare_at != null &&
@@ -612,45 +626,47 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
           </View>
         </View>
 
-        <View
-          style={[
-            styles.listFooterStrip,
-            {
-              height: LIST_FOOTER_STRIP_H,
-              backgroundColor: stripBg,
-              borderColor: stripBorder,
-            },
-          ]}>
-          {hasWholesale ? (
-            <View style={styles.footerStripRow}>
+        {showWholesaleColumn ? (
+          <View
+            style={[
+              styles.listFooterStrip,
+              {
+                height: LIST_FOOTER_STRIP_H,
+                backgroundColor: stripBg,
+                borderColor: stripBorder,
+              },
+            ]}>
+            {hasWholesale ? (
+              <View style={styles.footerStripRow}>
+                <Text
+                  style={[styles.footerStripLabel, { color: stripFg, fontSize: metaSize }]}
+                  numberOfLines={1}>
+                  {minQty != null && minQty > 0
+                    ? t('products.wholesaleMinShort', { n: minQty })
+                    : t('products.wholesale')}
+                </Text>
+                <Text
+                  style={[styles.footerStripPrice, { color: stripFg, fontSize: rs(13) }]}
+                  numberOfLines={1}>
+                  {formatPrice(wholesale!)}
+                </Text>
+                {wsPercent != null ? (
+                  <View style={styles.percentChip}>
+                    <Text style={[styles.percentChipText, { fontSize: badgeSize }]}>
+                      -{wsPercent}%
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : (
               <Text
-                style={[styles.footerStripLabel, { color: stripFg, fontSize: metaSize }]}
+                style={[styles.footerStripEmpty, { color: stripFg, fontSize: metaSize }]}
                 numberOfLines={1}>
-                {minQty != null && minQty > 0
-                  ? t('products.wholesaleMinShort', { n: minQty })
-                  : t('products.wholesale')}
+                {t('products.notAvailableWholesale')}
               </Text>
-              <Text
-                style={[styles.footerStripPrice, { color: stripFg, fontSize: rs(13) }]}
-                numberOfLines={1}>
-                {formatPrice(wholesale!)}
-              </Text>
-              {wsPercent != null ? (
-                <View style={styles.percentChip}>
-                  <Text style={[styles.percentChipText, { fontSize: badgeSize }]}>
-                    -{wsPercent}%
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          ) : (
-            <Text
-              style={[styles.footerStripEmpty, { color: stripFg, fontSize: metaSize }]}
-              numberOfLines={1}>
-              {t('products.notAvailableWholesale')}
-            </Text>
-          )}
-        </View>
+            )}
+          </View>
+        ) : null}
       </View>
     </LiquidSurface>
   );
