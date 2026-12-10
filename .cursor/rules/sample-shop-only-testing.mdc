@@ -1,0 +1,8 @@
+---
+description: Never probe real merchant shops when testing
+alwaysApply: true
+---
+
+# Testing — sample shop only
+
+Use **only** Sample Shop / `shop-nova` / `demo-shop` for live API checks. Never probe real merchant accounts.

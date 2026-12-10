@@ -26,6 +26,7 @@ import {
   type ShopStorefront,
 } from '@/services/product-api';
 import { rememberProductPreview } from '@/services/product-preview-cache';
+import { rememberShopChromeSession } from '@/services/shop-session';
 import type { Product } from '@/types/product';
 import { getCategoryId, getCategoryName } from '@/types/product';
 import { MYANMAR_FONTS } from '@/constants/fonts';
@@ -96,6 +97,10 @@ export default function ShopCatalogScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (shopId) rememberShopChromeSession(shopId);
+  }, [shopId]);
 
   const categories = useMemo(() => {
     const map = new Map<string, string>();
