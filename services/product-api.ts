@@ -15,6 +15,7 @@ import {
   type ProductPromotion,
 } from '@/lib/product-promotion';
 import {
+  DEALS,
   JUST_FOR_YOU,
   type Category,
   type CategorySelection,
@@ -189,13 +190,16 @@ export async function fetchProducts(
   selection?: CategorySelection,
   token?: string | null,
 ) {
-  if (selection === JUST_FOR_YOU) {
+  if (selection === JUST_FOR_YOU || selection === DEALS) {
     return [];
   }
 
   const page = Math.floor(offset / Math.max(1, limit)) + 1;
   const categoryId =
-    typeof selection === 'string' && selection && selection !== JUST_FOR_YOU
+    typeof selection === 'string' &&
+    selection &&
+    selection !== JUST_FOR_YOU &&
+    selection !== DEALS
       ? selection
       : undefined;
 
@@ -319,8 +323,12 @@ export async function searchProducts(
   if (selection === JUST_FOR_YOU) {
     return [];
   }
+  /** Deals is a client filter — search the full catalog, then filter locally. */
   const categoryId =
-    typeof selection === 'string' && selection && selection !== JUST_FOR_YOU
+    typeof selection === 'string' &&
+    selection &&
+    selection !== JUST_FOR_YOU &&
+    selection !== DEALS
       ? selection
       : undefined;
   return fetchAppCatalogPage({

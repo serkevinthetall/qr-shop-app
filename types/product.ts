@@ -68,7 +68,9 @@ export type Product = {
 
 /** Sentinel for the Just for you category chip (hidden without membership). */
 export const JUST_FOR_YOU = 'just_for_you' as const;
-export type CategorySelection = string | null | typeof JUST_FOR_YOU;
+/** Sentinel for the Deals chip (hidden when no live deals in the catalog). */
+export const DEALS = 'deals' as const;
+export type CategorySelection = string | null | typeof JUST_FOR_YOU | typeof DEALS;
 
 export type Category = {
   id: string;

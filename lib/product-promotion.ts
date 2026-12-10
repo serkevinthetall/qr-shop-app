@@ -122,6 +122,33 @@ export function productPromotionOf(p: {
   return promotionFromBadge(p.ribbon?.name);
 }
 
+/** True when the SKU should appear under the Deals chip. */
+export function productHasDeal(p: {
+  promotion?: ProductPromotion | null;
+  ribbon?: { name?: string | null } | null;
+  list_price?: number | null;
+  compare_at?: number | null;
+}): boolean {
+  const promo = productPromotionOf(p);
+  if (promo.kind !== 'none' && isPromotionLive(promo)) return true;
+  const list = Number(p.list_price);
+  const compare = Number(p.compare_at);
+  if (Number.isFinite(list) && Number.isFinite(compare) && compare > list) {
+    return true;
+  }
+  const ribbon = String(p.ribbon?.name || '').toLowerCase();
+  if (
+    ribbon === 'sale' ||
+    ribbon === 'deal' ||
+    ribbon.includes('%') ||
+    ribbon.includes('off') ||
+    /^buy\s+\d+\s+get\s+\d+$/i.test(ribbon)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * How many units the buyer pays for under Buy X Get Y (retail only).
  * Buy 2 Get 1 (get < buy): every 2 units, 1 is free → qty 2 pay 1; qty 4 pay 2.

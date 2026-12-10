@@ -41,9 +41,11 @@ import { getUserFacingError } from '@/services/auth-error';
 import { onCatalogRefreshRequested } from '@/services/catalog-events';
 import { fetchPartnerTags } from '@/services/customer-api';
 import { useProductQuickView } from '@/contexts/product-quick-view-context';
+import { productHasDeal } from '@/lib/product-promotion';
 import { rememberProductPreview } from '@/services/product-preview-cache';
 import { fetchCategories, fetchProductPrices, fetchProducts, searchProducts } from '@/services/product-api';
 import {
+  DEALS,
   JUST_FOR_YOU,
   productMatchesPartnerTags,
   type Category,
@@ -126,6 +128,10 @@ export default function ProductsScreen() {
   const skipNextCategorySyncRef = useRef(true);
   const priceVersionRef = useRef('');
   const showJustForYou = partnerTags.length > 0;
+  const showDeals = useMemo(
+    () => allProducts.some((p) => productHasDeal(p)),
+    [allProducts],
+  );
 
   useEffect(() => {
     searchQueryRef.current = searchQuery;
@@ -154,6 +160,10 @@ export default function ProductsScreen() {
       return source.filter((product) => {
         if (selection === JUST_FOR_YOU) {
           if (!productMatchesPartnerTags(product, tags)) {
+            return false;
+          }
+        } else if (selection === DEALS) {
+          if (!productHasDeal(product)) {
             return false;
           }
         } else if (typeof selection === 'number') {
@@ -190,6 +200,12 @@ export default function ProductsScreen() {
     },
     [filterProductsLocally],
   );
+
+  useEffect(() => {
+    if (!showDeals && selectedCategoryId === DEALS) {
+      applyCategorySelection(null, { skipSyncSkipFlag: true });
+    }
+  }, [showDeals, selectedCategoryId, applyCategorySelection]);
 
   useEffect(() => {
     let cancelled = false;
@@ -378,7 +394,11 @@ export default function ProductsScreen() {
         return;
       }
 
-      setProducts((previous) => mergeProductsIfChanged(previous, productsData));
+      const visible =
+        selection === DEALS
+          ? filterProductsLocally(productsData, DEALS, '')
+          : productsData;
+      setProducts((previous) => mergeProductsIfChanged(previous, visible));
       return;
     }
 
@@ -387,7 +407,9 @@ export default function ProductsScreen() {
     // chip (if any) so Just for you / category pages stay complete.
     const allPromise = fetchProducts(INITIAL_PRODUCT_LIMIT, 0, null, authToken);
     const selectedPromise =
-      selection == null ? allPromise : fetchProducts(INITIAL_PRODUCT_LIMIT, 0, selection, authToken);
+      selection == null || selection === DEALS
+        ? allPromise
+        : fetchProducts(INITIAL_PRODUCT_LIMIT, 0, selection, authToken);
 
     const [allData, selectedData] = await Promise.all([allPromise, selectedPromise]);
 
@@ -407,12 +429,15 @@ export default function ProductsScreen() {
       rememberProductPreview(product);
     }
 
+    const current = selectedCategoryRef.current;
     const visible =
-      selectedCategoryRef.current == null
+      current == null
         ? allData
-        : selectedCategoryRef.current === selection
-          ? selectedData
-          : filterProductsLocally(allData, selectedCategoryRef.current, '');
+        : current === DEALS
+          ? filterProductsLocally(allData, DEALS, '')
+          : current === selection
+            ? selectedData
+            : filterProductsLocally(allData, current, '');
 
     setProducts((previous) => mergeProductsIfChanged(previous, visible));
   }, [filterProductsLocally, syncPricesFromProducts]);
@@ -906,6 +931,7 @@ export default function ProductsScreen() {
               isLoading={isCategoriesLoading}
               horizontalPadding={horizontalPadding}
               showJustForYou={showJustForYou}
+              showDeals={showDeals}
               onSelect={handleCategorySelect}
             />
           </View>

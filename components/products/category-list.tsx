@@ -3,7 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { SkeletonBox } from '@/components/skeleton';
 import { useLanguage } from '@/contexts/language-context';
 import { useThemeMode } from '@/contexts/theme-context';
-import { JUST_FOR_YOU, type Category, type CategorySelection } from '@/types/product';
+import { DEALS, JUST_FOR_YOU, type Category, type CategorySelection } from '@/types/product';
 import { withHapticPress } from '@/utils/haptics';
 
 /** Faux glass — see-through a little (~55%). */
@@ -41,6 +41,8 @@ type CategoryListProps = {
   isLoading?: boolean;
   horizontalPadding?: number;
   showJustForYou?: boolean;
+  /** Show Deals chip only when the loaded catalog has ≥1 deal product. */
+  showDeals?: boolean;
   onSelect: (categoryId: CategorySelection) => void;
 };
 
@@ -127,6 +129,7 @@ export function CategoryList({
   isLoading = false,
   horizontalPadding = 16,
   showJustForYou = false,
+  showDeals = false,
   onSelect,
 }: CategoryListProps) {
   const { t, fs, lh, language } = useLanguage();
@@ -166,6 +169,17 @@ export function CategoryList({
           lineHeight={lineHeight}
           isMyanmar={isMyanmar}
         />
+
+        {showDeals ? (
+          <CategoryChip
+            label={t('products.deals')}
+            selected={selectedCategoryId === DEALS}
+            onPress={() => selectWithHaptic(DEALS)}
+            fontSize={fontSize}
+            lineHeight={lineHeight}
+            isMyanmar={isMyanmar}
+          />
+        ) : null}
 
         {showOdooSkeletons
           ? SKELETON_CHIP_WIDTHS.map((width, index) => (
