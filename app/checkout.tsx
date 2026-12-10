@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -293,13 +293,18 @@ export default function CheckoutScreen() {
 
   const syncCartToShortage = useCallback(
     (shortage: StockShortage) => {
+      const id =
+        String(shortage.productId || '').trim() ||
+        checkoutItems.find((i) => i.product.name === shortage.name)?.product.id ||
+        '';
+      if (!id) return;
       if (shortage.available <= 0) {
-        removeFromCart(shortage.productId);
+        removeFromCart(id);
       } else {
-        updateQuantity(shortage.productId, shortage.available);
+        updateQuantity(id, shortage.available);
       }
     },
-    [removeFromCart, updateQuantity],
+    [checkoutItems, removeFromCart, updateQuantity],
   );
 
   /**
@@ -326,6 +331,25 @@ export default function CheckoutScreen() {
       return working;
     },
     [stockConfirmCopy, syncCartToShortage, t, token],
+  );
+
+  const checkoutStockKey = useMemo(
+    () =>
+      checkoutItems
+        .map((i) => `${i.product.id}:${i.quantity}`)
+        .sort()
+        .join('|'),
+    [checkoutItems],
+  );
+
+  /** Refresh live stock when opening checkout so sold-out lines are fixed early. */
+  useFocusEffect(
+    useCallback(() => {
+      if (!checkoutShopId || !checkoutItems.length) return;
+      void resolveStockForCheckout(checkoutItems);
+      // checkoutStockKey — re-run when line qty/id set changes, not every render
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [checkoutShopId, checkoutStockKey, resolveStockForCheckout]),
   );
 
   const today = useMemo(() => new Date(), []);
@@ -491,7 +515,7 @@ export default function CheckoutScreen() {
             } satisfies StockShortage)
           : null;
 
-      if (stockFromApi?.productId) {
+      if (stockFromApi && (stockFromApi.productId || stockFromApi.name)) {
         const ok = await confirmStockShortage(
           stockFromApi,
           stockConfirmCopy(stockFromApi),

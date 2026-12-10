@@ -87,17 +87,25 @@ export async function refreshCheckoutStockShortage(
   return rows.find(Boolean) ?? null;
 }
 
+function lineMatchesShortage(item: CartStockLine, shortage: StockShortage) {
+  const id = String(shortage.productId || '').trim();
+  if (id && String(item.product.id) === id) return true;
+  if (id && String(item.product.productId || '') === id) return true;
+  const name = String(shortage.name || '').trim();
+  if (name && item.product.name === name) return true;
+  return false;
+}
+
 /** Apply Yes → set qty to available, or remove line when available is 0. */
 export function applyStockShortageToItems(
   items: CartStockLine[],
   shortage: StockShortage,
 ): CartStockLine[] {
-  const id = String(shortage.productId);
   if (shortage.available <= 0) {
-    return items.filter((item) => String(item.product.id) !== id);
+    return items.filter((item) => !lineMatchesShortage(item, shortage));
   }
   return items.map((item) =>
-    String(item.product.id) === id
+    lineMatchesShortage(item, shortage)
       ? {
           ...item,
           quantity: shortage.available,
