@@ -288,8 +288,9 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
   const wholesale = wholesaleKs(product);
   const minQty = wholesaleMinQtyOf(product);
   const hasWholesale = wholesale != null && wholesale > 0;
+  /** Retail always pairs with WS price or “unavailable”. */
   const showWholesaleColumn =
-    hasWholesale || product.wholesaleUnavailable === true;
+    hasWholesale || product.wholesaleUnavailable === true || retail != null;
   const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
   const retailCompare =
     product.compare_at != null &&
@@ -508,7 +509,7 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
   const minQty = wholesaleMinQtyOf(product);
   const hasWholesale = wholesale != null && wholesale > 0;
   const showWholesaleColumn =
-    hasWholesale || product.wholesaleUnavailable === true;
+    hasWholesale || product.wholesaleUnavailable === true || retail != null;
   const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
   const retailCompare =
     product.compare_at != null &&
