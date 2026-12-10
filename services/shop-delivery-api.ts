@@ -98,13 +98,8 @@ export async function fetchShopDeliveryQuote(
     deliveryEnabled: Boolean(row.deliveryEnabled),
     pickupEnabled: row.pickupEnabled !== false,
     expressEnabled: Boolean(row.expressEnabled),
-    /**
-     * Local delivery township ⇒ Pickup when shop has Pickup On.
-     * Also accept API canPickup; fall back if older API only returned canDelivery.
-     */
-    canPickup:
-      Boolean(row.canPickup) ||
-      (row.pickupEnabled !== false && Boolean(row.canDelivery)),
+    /** Trust Platform canPickup (same-state only — not in-zone alone). */
+    canPickup: Boolean(row.canPickup),
   };
 }
 

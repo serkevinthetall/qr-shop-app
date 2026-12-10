@@ -391,9 +391,7 @@ export const FulfillmentCheckoutSection = forwardRef<
             allShopIds.map((id) => fetchShopDeliveryQuote(id, townshipId)),
           );
           if (cancelled) return;
-          nextCanPickup = quotes.every(
-            (q) => q.canPickup || (q.pickupEnabled !== false && q.canDelivery),
-          );
+          nextCanPickup = quotes.every((q) => q.canPickup);
           nextCanDelivery = quotes.every((q) => q.canDelivery);
           nextCanExpress = quotes.every((q) => q.canExpress);
           nextDeliveryFee = quotes.every((q) => q.deliveryFeeKs != null)
