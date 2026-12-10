@@ -90,7 +90,6 @@ export async function fetchShopDeliveryQuote(
     shopId: String(row.shopId || shopId),
     shopName: row.shopName ? String(row.shopName) : undefined,
     townshipId: String(row.townshipId || townshipId),
-    canPickup: row.canPickup !== false,
     canDelivery: Boolean(row.canDelivery),
     canExpress: Boolean(row.canExpress),
     contactShop: Boolean(row.contactShop),
@@ -99,6 +98,13 @@ export async function fetchShopDeliveryQuote(
     deliveryEnabled: Boolean(row.deliveryEnabled),
     pickupEnabled: row.pickupEnabled !== false,
     expressEnabled: Boolean(row.expressEnabled),
+    /**
+     * Local delivery township ⇒ Pickup when shop has Pickup On.
+     * Also accept API canPickup; fall back if older API only returned canDelivery.
+     */
+    canPickup:
+      Boolean(row.canPickup) ||
+      (row.pickupEnabled !== false && Boolean(row.canDelivery)),
   };
 }
 
