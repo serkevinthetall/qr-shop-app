@@ -51,8 +51,13 @@ export default function ProductDetailScreen() {
   const { addToCart } = useCart();
   const { isSaved, toggle: toggleWishlist } = useWishlist();
   const { openProductQuickView } = useProductQuickView();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, shopId: shopIdParam } = useLocalSearchParams<{
+    id: string;
+    shopId?: string;
+  }>();
   const productId = String(id ?? '');
+  /** When opened from a shop page, similar products stay in that store. */
+  const similarShopId = String(shopIdParam ?? '').trim();
   const saved = isSaved(productId);
 
   const labels =
@@ -160,8 +165,11 @@ export default function ProductDetailScreen() {
           setIsLoading(false);
         }
 
-        // Phase 2: similar products in the background.
-        const full = await fetchProductById(productId, token, { similarLimit: 6 });
+        // Phase 2: similar products in the background (same category; shop-scoped when from shop).
+        const full = await fetchProductById(productId, token, {
+          similarLimit: 6,
+          shopId: similarShopId || undefined,
+        });
 
         if (generation !== requestGenerationRef.current) {
           return;
@@ -190,7 +198,7 @@ export default function ProductDetailScreen() {
         }
       }
     },
-    [productId, token, t],
+    [productId, similarShopId, token, t],
   );
 
   useEffect(() => {
@@ -263,6 +271,13 @@ export default function ProductDetailScreen() {
 
   const openSimilarProduct = (item: Product) => {
     rememberProductPreview(item);
+    if (similarShopId) {
+      router.push({
+        pathname: '/product/[id]',
+        params: { id: item.id, shopId: similarShopId },
+      } as Href);
+      return;
+    }
     openProductQuickView(item);
   };
 

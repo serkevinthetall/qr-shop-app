@@ -137,7 +137,10 @@ export default function ShopCatalogScreen() {
       productQuickView.openProductQuickView(item);
       return;
     }
-    router.push(`/product/${encodeURIComponent(item.id)}` as Href);
+    router.push({
+      pathname: '/product/[id]',
+      params: { id: item.id, shopId },
+    } as Href);
   };
 
   const displayName = shop?.name || nameParam || t('messages.shopFallback');

@@ -284,9 +284,12 @@ export async function fetchShopStorefront(
 export async function fetchProductById(
   id: string | number,
   token?: string | null,
-  _options?: { similarLimit?: number },
+  options?: { similarLimit?: number; shopId?: string | null },
 ) {
   const mallId = String(id || '').trim();
+  const similarLimit = Math.max(0, Math.floor(Number(options?.similarLimit) || 0));
+  const shopOnly = String(options?.shopId || '').trim();
+
   const { response, data } = await apiRequest<unknown>(
     `/api/app/catalog/${encodeURIComponent(mallId)}`,
     { token: token || undefined },
@@ -302,7 +305,43 @@ export async function fetchProductById(
   }
 
   const product = mapAppProduct(payload);
-  return { product, similarProducts: [] as Product[] };
+  if (similarLimit <= 0) {
+    return { product, similarProducts: [] as Product[] };
+  }
+
+  const categoryId = String(product.categoryId || '').trim();
+  if (!categoryId) {
+    return { product, similarProducts: [] as Product[] };
+  }
+
+  try {
+    const scopedShop = shopOnly || undefined;
+    const rows = await fetchAppCatalogPage({
+      limit: Math.max(similarLimit + 8, 24),
+      page: 1,
+      categoryId,
+      shopId: scopedShop,
+      token,
+    });
+    const tid = String(product.templateId || '').trim();
+    const productShop = String(product.shopId || '').trim();
+    const similarProducts = rows
+      .filter((item) => {
+        if (item.id === product.id) return false;
+        if (
+          tid &&
+          String(item.templateId || '').trim() === tid &&
+          String(item.shopId || '').trim() === productShop
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .slice(0, similarLimit);
+    return { product, similarProducts };
+  } catch {
+    return { product, similarProducts: [] as Product[] };
+  }
 }
 
 export async function fetchCategories() {
