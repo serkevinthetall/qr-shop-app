@@ -1,0 +1,16 @@
+---
+description: QR App checkout delivery / pickup rules (do not regress)
+alwaysApply: true
+---
+
+# Delivery fulfillment (QR App)
+
+## Local township = Delivery + Pickup
+
+When delivery-quote says the buyer township is in the shop’s local zones and Pickup is On, checkout must show **Local delivery and Pickup** together.
+
+- Prefer Platform `canPickup` from `/api/shops/:id/delivery-quote`
+- Fallback: `canPickup || (pickupEnabled && canDelivery)` so older API responses still show Pickup for in-zone buyers
+- Express only when not in local zone
+
+Do not regress to same-state-only pickup gating.
