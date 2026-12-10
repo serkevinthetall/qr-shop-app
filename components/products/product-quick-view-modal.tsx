@@ -1,5 +1,5 @@
 import { Image as ExpoImage } from 'expo-image';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -15,13 +15,16 @@ import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 
 import { ProductFoodInfoSheet } from '@/components/product-food-info-sheet';
+import { ProductCard } from '@/components/products/product-card';
 import { ProductRibbonBadge } from '@/components/products/product-ribbon';
 import { QuantityStepper } from '@/components/quantity-stepper';
+import { useAuth } from '@/contexts/auth-context';
 import { useCart } from '@/contexts/cart-context';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { setPendingChatProduct } from '@/services/chat-pending';
+import { fetchProductById } from '@/services/product-api';
 import { rememberProductPreview } from '@/services/product-preview-cache';
 import type { Product } from '@/types/product';
 import {
@@ -36,29 +39,68 @@ import { hapticLight, hapticSuccess } from '@/utils/haptics';
 
 type Props = {
   product: Product | null;
+  /** Shop-scoped similar products when opened from a shop page. */
+  shopId?: string;
   onClose: () => void;
+  onOpenSimilar?: (product: Product) => void;
 };
 
 /**
  * Centered buy popup — card tap opens this instead of the full PDP.
  */
-export function ProductQuickViewModal({ product, onClose }: Props) {
+export function ProductQuickViewModal({
+  product,
+  shopId,
+  onClose,
+  onOpenSimilar,
+}: Props) {
   const visible = Boolean(product);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const colors = useAppColors();
   const { isDark } = useThemeMode();
   const { language, t, fs } = useLanguage();
+  const { token } = useAuth();
   const { addToCart } = useCart();
   const { isSaved, toggle: toggleWishlist } = useWishlist();
   const [qty, setQty] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
+  const [similar, setSimilar] = useState<Product[]>([]);
+  const similarGenRef = useRef(0);
 
   useEffect(() => {
     if (!product) return;
     setQty(1);
     setJustAdded(false);
   }, [product?.id]);
+
+  useEffect(() => {
+    if (!product?.id) {
+      setSimilar([]);
+      return;
+    }
+    const generation = ++similarGenRef.current;
+    const scopeShop = String(shopId || '').trim() || undefined;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const full = await fetchProductById(product.id, token, {
+          similarLimit: 6,
+          shopId: scopeShop,
+        });
+        if (cancelled || generation !== similarGenRef.current) return;
+        setSimilar(
+          full.similarProducts.filter((item) => item.id !== product.id),
+        );
+      } catch {
+        if (cancelled || generation !== similarGenRef.current) return;
+        setSimilar([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, shopId, token]);
 
   useEffect(() => {
     if (!justAdded) return;
@@ -380,6 +422,40 @@ export function ProductQuickViewModal({ product, onClose }: Props) {
                 />
               </View>
             ) : null}
+
+            {similar.length > 0 ? (
+              <View style={{ marginTop: 18 }}>
+                <Text
+                  style={{
+                    color: colors.text,
+                    fontSize: fs(14),
+                    fontWeight: '700',
+                    marginBottom: 10,
+                  }}>
+                  {language === 'my' ? 'ဆင်တူ ပစ္စည်းများ' : 'Similar products'}
+                </Text>
+                <ScrollView
+                  horizontal
+                  nestedScrollEnabled
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 10, paddingBottom: 4 }}>
+                  {similar.map((item) => (
+                    <ProductCard
+                      key={item.id}
+                      product={item}
+                      width={132}
+                      onPressCard={() => {
+                        rememberProductPreview(item);
+                        onOpenSimilar?.(item);
+                      }}
+                      onCartFeedback={() =>
+                        setJustAdded(true)
+                      }
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
           </ScrollView>
 
           <View
@@ -514,7 +590,7 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flexGrow: 0,
-    maxHeight: 320,
+    maxHeight: 420,
   },
   scrollContent: {
     paddingHorizontal: 18,

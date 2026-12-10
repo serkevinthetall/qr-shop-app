@@ -134,7 +134,7 @@ export default function ShopCatalogScreen() {
   const openDetail = (item: Product) => {
     rememberProductPreview(item);
     if (productQuickView) {
-      productQuickView.openProductQuickView(item);
+      productQuickView.openProductQuickView(item, { shopId });
       return;
     }
     router.push({
