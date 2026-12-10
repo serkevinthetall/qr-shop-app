@@ -11,7 +11,7 @@ import { AppToast } from '@/components/app-toast';
 import { InlineErrorBanner } from '@/components/inline-error-banner';
 import { LiquidSurface } from '@/components/liquid-surface';
 import { ProductFoodInfoSheet } from '@/components/product-food-info-sheet';
-import { ProductCard } from '@/components/products/product-card';
+import { ProductListItem } from '@/components/products/product-card';
 import { ProductDetailSkeleton, SimilarProductsSkeleton } from '@/components/products/product-card-skeleton';
 import { QuantityStepper } from '@/components/quantity-stepper';
 import { useCart } from '@/contexts/cart-context';
@@ -527,31 +527,20 @@ export default function ProductDetailScreen() {
                 {labels.similar}
               </Text>
               {similarLoading && similar.length === 0 ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.similarRow}
-                  scrollEnabled={false}>
-                  <SimilarProductsSkeleton count={3} />
-                </ScrollView>
+                <SimilarProductsSkeleton count={3} />
               ) : (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.similarRow}
-                  keyboardShouldPersistTaps="handled">
+                <View style={{ gap: 10 }}>
                   {similar.map((item) => (
-                    <ProductCard
+                    <ProductListItem
                       key={item.id}
                       product={item}
-                      width={150}
                       onPressCard={() => openSimilarProduct(item)}
                       onCartFeedback={(p) =>
                         setSnackbar(t('products.addedToCart', { name: p.name }))
                       }
                     />
                   ))}
-                </ScrollView>
+                </View>
               )}
             </>
           ) : null}

@@ -15,7 +15,7 @@ import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 
 import { ProductFoodInfoSheet } from '@/components/product-food-info-sheet';
-import { ProductCard } from '@/components/products/product-card';
+import { ProductListItem } from '@/components/products/product-card';
 import { ProductRibbonBadge } from '@/components/products/product-ribbon';
 import { QuantityStepper } from '@/components/quantity-stepper';
 import { useAuth } from '@/contexts/auth-context';
@@ -434,26 +434,19 @@ export function ProductQuickViewModal({
                   }}>
                   {language === 'my' ? 'ဆင်တူ ပစ္စည်းများ' : 'Similar products'}
                 </Text>
-                <ScrollView
-                  horizontal
-                  nestedScrollEnabled
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 10, paddingBottom: 4 }}>
+                <View style={{ gap: 10 }}>
                   {similar.map((item) => (
-                    <ProductCard
+                    <ProductListItem
                       key={item.id}
                       product={item}
-                      width={132}
                       onPressCard={() => {
                         rememberProductPreview(item);
                         onOpenSimilar?.(item);
                       }}
-                      onCartFeedback={() =>
-                        setJustAdded(true)
-                      }
+                      onCartFeedback={() => setJustAdded(true)}
                     />
                   ))}
-                </ScrollView>
+                </View>
               </View>
             ) : null}
           </ScrollView>
