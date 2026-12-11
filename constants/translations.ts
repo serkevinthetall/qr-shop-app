@@ -421,6 +421,7 @@ const en: TranslationTree = {
     browseProducts: 'Browse products',
     add: 'Add to wishlist',
     remove: 'Remove from wishlist',
+    chooseVariant: 'Choose option',
   },
   notifications: {
     title: 'Notifications',
@@ -1021,6 +1022,7 @@ const my: TranslationTree = {
     browseProducts: 'ပစ္စည်းများ ကြည့်ရန်',
     add: 'နှစ်သက်စာရင်းသို့ ထည့်ရန်',
     remove: 'နှစ်သက်စာရင်းမှ ဖယ်ရန်',
+    chooseVariant: 'ရွေးချယ်ရန်',
   },
   notifications: {
     title: 'အသိပေးချက်များ',

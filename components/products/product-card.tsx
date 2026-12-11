@@ -338,6 +338,7 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
   const { rs } = useResponsive();
   const { fs, language, t } = useLanguage();
   const { isSaved, toggle } = useWishlist();
+  const isFamily = (product.variantCount ?? 1) > 1;
   const saved = isSaved(product.id);
   const imageUri = getProductImageUri(product);
   const nameFontSize = fs(rs(14));
@@ -440,7 +441,14 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
           accessibilityRole="button"
           accessibilityLabel={saved ? t('wishlist.remove') : t('wishlist.add')}
           hitSlop={10}
-          onPress={withHapticPress(() => toggle(product))}
+          onPress={withHapticPress(() => {
+            // Family card → open options so wishlist saves a specific SKU.
+            if (isFamily && onPressCard) {
+              onPressCard();
+              return;
+            }
+            toggle(product);
+          })}
           style={styles.wishlistBtn}>
           <MaterialCommunityIcons
             name={saved ? 'heart' : 'heart-outline'}
@@ -585,6 +593,7 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
   const { rs } = useResponsive();
   const { fs, t } = useLanguage();
   const { isSaved, toggle } = useWishlist();
+  const isFamily = (product.variantCount ?? 1) > 1;
   const saved = isSaved(product.id);
   const imageUri = getProductImageUri(product);
   const liquid = isLiquidUiEnabled();
@@ -675,7 +684,13 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
           accessibilityRole="button"
           accessibilityLabel={saved ? t('wishlist.remove') : t('wishlist.add')}
           hitSlop={8}
-          onPress={withHapticPress(() => toggle(product))}
+          onPress={withHapticPress(() => {
+            if (isFamily && onPressCard) {
+              onPressCard();
+              return;
+            }
+            toggle(product);
+          })}
           style={styles.listWishlistBtn}>
           <MaterialCommunityIcons
             name={saved ? 'heart' : 'heart-outline'}

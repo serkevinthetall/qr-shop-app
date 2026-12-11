@@ -31,6 +31,8 @@ export type Product = {
   templateId?: string;
   /** Collapsed grid family size (>1 → card + opens options). */
   variantCount?: number;
+  /** Color / size / … — wishlist + picker use SKU-level attrs. */
+  attributes?: Record<string, string>;
   name: string;
   list_price: number;
   /** Retail unit when API also exposes wholesale for this viewer. */

@@ -87,6 +87,17 @@ function mapAppProduct(row: MallRow): Product {
       : priceKs;
 
   const templateId = row.templateId ? String(row.templateId) : undefined;
+  const attributesRaw =
+    row.attributes && typeof row.attributes === 'object' && !Array.isArray(row.attributes)
+      ? (row.attributes as Record<string, unknown>)
+      : null;
+  const attributes = attributesRaw
+    ? Object.fromEntries(
+        Object.entries(attributesRaw)
+          .filter(([, v]) => v != null && String(v).trim())
+          .map(([k, v]) => [k, String(v)]),
+      )
+    : undefined;
 
   return {
     id,
@@ -94,6 +105,8 @@ function mapAppProduct(row: MallRow): Product {
     shopId: shopId || undefined,
     shopName: shopName || undefined,
     templateId,
+    attributes:
+      attributes && Object.keys(attributes).length > 0 ? attributes : undefined,
     name,
     list_price: listPrice,
     priceB2cKs,
@@ -157,14 +170,14 @@ function catalogRows(data: unknown): MallRow[] {
   return [];
 }
 
-async function fetchAppCatalogPage(params: {
+async function fetchAppCatalogRowsRaw(params: {
   limit: number;
   page: number;
   q?: string;
   categoryId?: string;
   shopId?: string;
   token?: string | null;
-}) {
+}): Promise<Product[]> {
   const qs = new URLSearchParams();
   qs.set('limit', String(params.limit));
   qs.set('page', String(params.page));
@@ -181,7 +194,48 @@ async function fetchAppCatalogPage(params: {
     throw new Error(platformErrorMessage(data, getApiFallbackMessage('loadProducts')));
   }
   const payload = unwrapPlatformData<unknown>(data);
-  return collapseVariantsForGrid(catalogRows(payload).map(mapAppProduct));
+  return catalogRows(payload).map(mapAppProduct);
+}
+
+async function fetchAppCatalogPage(params: {
+  limit: number;
+  page: number;
+  q?: string;
+  categoryId?: string;
+  shopId?: string;
+  token?: string | null;
+}) {
+  const rows = await fetchAppCatalogRowsRaw(params);
+  return collapseVariantsForGrid(rows);
+}
+
+/** Uncollapsed sibling SKUs for wishlist / quick-view variant pick. */
+export async function fetchVariantSiblings(
+  product: Product,
+  token?: string | null,
+): Promise<Product[]> {
+  const tid = String(product.templateId || '').trim();
+  const shopId = String(product.shopId || '').trim();
+  if (!tid) return [product];
+  try {
+    const rows = await fetchAppCatalogRowsRaw({
+      limit: 100,
+      page: 1,
+      shopId: shopId || undefined,
+      token,
+    });
+    const siblings = rows.filter(
+      (p) =>
+        String(p.templateId || '').trim() === tid &&
+        (!shopId || String(p.shopId || '').trim() === shopId),
+    );
+    if (!siblings.some((p) => p.id === product.id)) {
+      return [product, ...siblings];
+    }
+    return siblings.length ? siblings : [product];
+  } catch {
+    return [product];
+  }
 }
 
 export async function fetchProducts(

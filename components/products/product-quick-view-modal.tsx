@@ -24,7 +24,7 @@ import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { setPendingChatProduct } from '@/services/chat-pending';
-import { fetchProductById } from '@/services/product-api';
+import { fetchProductById, fetchVariantSiblings } from '@/services/product-api';
 import { rememberProductPreview } from '@/services/product-preview-cache';
 import {
   ensureShopBrand,
@@ -39,6 +39,10 @@ import {
   unitPriceForQty,
   wholesaleQtyHint,
 } from '@/types/product';
+import {
+  variantAttrLabel,
+  variantOptionLabels,
+} from '@/lib/product-variants';
 import { hapticLight, hapticSuccess } from '@/utils/haptics';
 import { showAlert } from '@/utils/show-alert';
 
@@ -71,6 +75,8 @@ export function ProductQuickViewModal({
   const [qty, setQty] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const [similar, setSimilar] = useState<Product[]>([]);
+  const [siblings, setSiblings] = useState<Product[]>([]);
+  const [selectedSkuId, setSelectedSkuId] = useState('');
   const [shopLogoUrl, setShopLogoUrl] = useState('');
   const similarGenRef = useRef(0);
 
@@ -78,7 +84,20 @@ export function ProductQuickViewModal({
     if (!product) return;
     setQty(1);
     setJustAdded(false);
-  }, [product?.id]);
+    setSelectedSkuId(product.id);
+    setSiblings([product]);
+    let cancelled = false;
+    void fetchVariantSiblings(product, token).then((rows) => {
+      if (cancelled || !rows.length) return;
+      setSiblings(rows);
+      if (!rows.some((r) => r.id === product.id)) {
+        setSelectedSkuId(rows[0]!.id);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, token]);
 
   useEffect(() => {
     if (!product) {
@@ -144,18 +163,22 @@ export function ProductQuickViewModal({
 
   if (!visible || !product) return null;
 
-  const saved = isSaved(product.id);
-  const unitPrice = unitPriceForQty(product, qty);
-  const compareAt = compareAtForQty(product, qty);
-  const channelLabel = priceChannelLabel(product, t, qty);
-  const qtyHint = wholesaleQtyHint(product, qty, t);
+  const sku =
+    siblings.find((s) => s.id === selectedSkuId) ?? product;
+  const variantLabels = variantOptionLabels(siblings);
+  const showVariantPicker = siblings.length > 1;
+  const saved = isSaved(sku.id);
+  const unitPrice = unitPriceForQty(sku, qty);
+  const compareAt = compareAtForQty(sku, qty);
+  const channelLabel = priceChannelLabel(sku, t, qty);
+  const qtyHint = wholesaleQtyHint(sku, qty, t);
   const stockMax =
-    product.stock != null && product.stock >= 0 && !product.sellWhenOutOfStock
-      ? Math.max(0, Math.floor(product.stock))
+    sku.stock != null && sku.stock >= 0 && !sku.sellWhenOutOfStock
+      ? Math.max(0, Math.floor(sku.stock))
       : undefined;
   const orderable =
-    product.canOrder !== false &&
-    (stockMax == null || stockMax > 0 || product.sellWhenOutOfStock === true);
+    sku.canOrder !== false &&
+    (stockMax == null || stockMax > 0 || sku.sellWhenOutOfStock === true);
   const buttonTotal = unitPrice * qty;
   const titleSize = 18;
   const titleLh = 32;
@@ -195,9 +218,9 @@ export function ProductQuickViewModal({
     if (!orderable) return;
     const capped =
       stockMax == null ? qty : Math.min(Math.max(1, qty), Math.max(1, stockMax));
-    if (stockMax != null && stockMax <= 0 && !product.sellWhenOutOfStock) return;
+    if (stockMax != null && stockMax <= 0 && !sku.sellWhenOutOfStock) return;
     hapticSuccess();
-    addToCart(product, capped);
+    addToCart(sku, capped);
     setJustAdded(true);
   }
 
@@ -206,20 +229,20 @@ export function ProductQuickViewModal({
     if (!shopId) return;
     hapticLight();
     setPendingChatProduct(shopId, {
-      productId: product.productId || product.id,
-      name: product.name,
+      productId: sku.productId || sku.id,
+      name: sku.name,
       priceLabel: formatPrice(unitPrice),
-      imageUrl: getProductImageUri(product) || undefined,
+      imageUrl: getProductImageUri(sku) || undefined,
     });
     router.push(`/chat/${encodeURIComponent(shopId)}` as Href);
     onClose();
   }
 
   function resolveShopId() {
-    const direct = String(product.shopId || '').trim();
+    const direct = String(sku.shopId || product.shopId || '').trim();
     if (direct) return direct;
     // Mall composite id: shopId__productId
-    const composite = String(product.id || '');
+    const composite = String(sku.id || product.id || '');
     const sep = composite.indexOf('__');
     return sep > 0 ? composite.slice(0, sep) : '';
   }
@@ -273,20 +296,20 @@ export function ProductQuickViewModal({
           pointerEvents="auto">
           <View style={[styles.imageWrap, { backgroundColor: colors.inputBg }]}>
             <ExpoImage
-              source={{ uri: getProductImageUri(product) }}
+              source={{ uri: getProductImageUri(sku) }}
               style={styles.imageFill}
               contentFit="contain"
               contentPosition="center"
               transition={150}
             />
-            {product.ribbon ? <ProductRibbonBadge ribbon={product.ribbon} /> : null}
+            {sku.ribbon ? <ProductRibbonBadge ribbon={sku.ribbon} /> : null}
             <View style={styles.imageActions} pointerEvents="box-none">
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={saved ? t('wishlist.remove') : t('wishlist.add')}
                 onPress={() => {
                   hapticLight();
-                  toggleWishlist(product);
+                  toggleWishlist(sku);
                 }}
                 style={[
                   styles.roundBtn,
@@ -396,8 +419,65 @@ export function ProductQuickViewModal({
                 fontWeight: '700',
               }}
               numberOfLines={3}>
-              {product.name}
+              {sku.name}
             </Text>
+            {variantAttrLabel(sku) ? (
+              <Text
+                style={{
+                  color: colors.textMuted,
+                  fontSize: fs(12),
+                  fontWeight: '600',
+                  marginTop: 4,
+                }}
+                numberOfLines={1}>
+                {variantAttrLabel(sku)}
+              </Text>
+            ) : null}
+
+            {showVariantPicker ? (
+              <View style={{ marginTop: 12, gap: 8 }}>
+                <Text
+                  style={{
+                    color: colors.textMuted,
+                    fontSize: fs(11),
+                    fontWeight: '700',
+                  }}>
+                  {t('wishlist.chooseVariant')}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {siblings.map((s, idx) => {
+                    const on = s.id === sku.id;
+                    const label = variantLabels[idx] || `Option ${idx + 1}`;
+                    return (
+                      <Pressable
+                        key={s.id}
+                        onPress={() => {
+                          hapticLight();
+                          setSelectedSkuId(s.id);
+                          setQty(1);
+                        }}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                          borderRadius: 999,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: on ? colors.primary : colors.border,
+                          backgroundColor: on ? colors.primaryMuted : colors.inputBg,
+                        }}>
+                        <Text
+                          style={{
+                            color: on ? colors.primary : colors.text,
+                            fontSize: fs(12),
+                            fontWeight: '700',
+                          }}>
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
 
             <View
               style={[styles.pricePanel, { backgroundColor: colors.primaryMuted }]}>
@@ -474,10 +554,10 @@ export function ProductQuickViewModal({
               </Text>
             )}
 
-            {product.foodInfo?.enabled ? (
+            {sku.foodInfo?.enabled ? (
               <View style={{ marginTop: 12 }}>
                 <ProductFoodInfoSheet
-                  foodInfo={product.foodInfo}
+                  foodInfo={sku.foodInfo}
                   labels={{
                     ingredients:
                       language === 'my'
@@ -559,7 +639,7 @@ export function ProductQuickViewModal({
                     fontSize: fs(12),
                     fontWeight: '600',
                   }}>
-                  {t('products.addedToCart', { name: product.name })}
+                  {t('products.addedToCart', { name: sku.name })}
                 </Text>
                 <Text
                   style={{ color: colors.primary, fontSize: fs(12), fontWeight: '700' }}>
@@ -568,7 +648,7 @@ export function ProductQuickViewModal({
               </Pressable>
             ) : null}
             <View style={styles.footerRow}>
-              {product.shopId ? (
+              {sku.shopId || product.shopId ? (
                 <Pressable
                   accessibilityRole="button"
                   onPress={handleMessageShop}

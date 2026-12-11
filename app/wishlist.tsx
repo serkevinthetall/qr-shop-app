@@ -12,6 +12,7 @@ import { useProductQuickView } from '@/contexts/product-quick-view-context';
 import { useAppColors } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
+import { variantAttrLabel } from '@/lib/product-variants';
 import { rememberProductPreview } from '@/services/product-preview-cache';
 import type { Product } from '@/types/product';
 import { isLiquidUiEnabled } from '@/utils/liquid-ui';
@@ -108,15 +109,27 @@ export default function WishlistScreen() {
               const next = Math.round(event.nativeEvent.layout.width);
               if (next > 0 && next !== gridWidth) setGridWidth(next);
             }}>
-            {items.map((item) => (
-              <View key={item.id} style={{ width: cardWidth, maxWidth: '100%' }}>
-                <ProductCard
-                  product={item}
-                  width={cardWidth}
-                  onPressCard={() => openDetail(item)}
-                />
-              </View>
-            ))}
+            {items.map((item) => {
+              const label = variantAttrLabel(item);
+              const display: Product = {
+                ...item,
+                // One wishlist row = one SKU (never a collapsed family).
+                variantCount: 1,
+                name:
+                  label && !String(item.name || '').includes(label)
+                    ? `${item.name} · ${label}`
+                    : item.name,
+              };
+              return (
+                <View key={item.id} style={{ width: cardWidth, maxWidth: '100%' }}>
+                  <ProductCard
+                    product={display}
+                    width={cardWidth}
+                    onPressCard={() => openDetail(item)}
+                  />
+                </View>
+              );
+            })}
           </View>
         </ScrollView>
       )}
