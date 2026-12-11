@@ -351,9 +351,12 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
   const wholesale = wholesaleKs(product);
   const minQty = wholesaleMinQtyOf(product);
   const hasWholesale = wholesale != null && wholesale > 0;
+  /** Channel Off — not the same as OOS. */
+  const catalogOnly = product.canOrder === false;
   /** Retail always pairs with WS price or “unavailable”. */
   const showWholesaleColumn =
-    hasWholesale || product.wholesaleUnavailable === true || retail != null;
+    !catalogOnly &&
+    (hasWholesale || product.wholesaleUnavailable === true || retail != null);
   const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
   const retailCompare =
     product.compare_at != null &&
@@ -479,6 +482,19 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
               borderColor: stripBorder,
             },
           ]}>
+          {catalogOnly ? (
+            <Pressable
+              onPress={onPressCard}
+              disabled={!onPressCard}
+              style={[styles.gridPriceCell, { alignItems: 'center' }]}>
+              <Text
+                style={[styles.price, { color: colors.primary, fontSize: priceSize }]}
+                numberOfLines={1}>
+                {t('products.forView')}
+              </Text>
+            </Pressable>
+          ) : (
+            <>
           <Pressable
             onPress={onPressCard}
             disabled={!onPressCard}
@@ -549,6 +565,8 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
               </View>
             </>
           ) : null}
+            </>
+          )}
         </View>
       </View>
     </LiquidSurface>
@@ -577,8 +595,10 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
   const wholesale = wholesaleKs(product);
   const minQty = wholesaleMinQtyOf(product);
   const hasWholesale = wholesale != null && wholesale > 0;
+  const catalogOnly = product.canOrder === false;
   const showWholesaleColumn =
-    hasWholesale || product.wholesaleUnavailable === true || retail != null;
+    !catalogOnly &&
+    (hasWholesale || product.wholesaleUnavailable === true || retail != null);
   const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
   const retailCompare =
     product.compare_at != null &&
@@ -680,18 +700,30 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
             </Text>
           </Pressable>
           <View style={styles.listRightMeta}>
-            <Text
-              style={[styles.price, { color: colors.text, fontSize: priceSize }]}
-              numberOfLines={1}>
-              {formatPrice(retailPrice)}
-            </Text>
-            <View style={[styles.retailBadge, { backgroundColor: colors.primaryMuted }]}>
-              <Text
-                style={[styles.retailBadgeText, { color: colors.primary, fontSize: badgeSize }]}
-                numberOfLines={1}>
-                {t('products.retail')}
-              </Text>
-            </View>
+            {catalogOnly ? (
+              <View style={[styles.retailBadge, { backgroundColor: colors.primaryMuted }]}>
+                <Text
+                  style={[styles.retailBadgeText, { color: colors.primary, fontSize: badgeSize }]}
+                  numberOfLines={1}>
+                  {t('products.forView')}
+                </Text>
+              </View>
+            ) : (
+              <>
+                <Text
+                  style={[styles.price, { color: colors.text, fontSize: priceSize }]}
+                  numberOfLines={1}>
+                  {formatPrice(retailPrice)}
+                </Text>
+                <View style={[styles.retailBadge, { backgroundColor: colors.primaryMuted }]}>
+                  <Text
+                    style={[styles.retailBadgeText, { color: colors.primary, fontSize: badgeSize }]}
+                    numberOfLines={1}>
+                    {t('products.retail')}
+                  </Text>
+                </View>
+              </>
+            )}
             <CardQtyControl
               product={product}
               onCartFeedback={onCartFeedback}
@@ -702,7 +734,25 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
           </View>
         </View>
 
-        {showWholesaleColumn ? (
+        {catalogOnly ? (
+          <View
+            style={[
+              styles.listFooterStrip,
+              {
+                height: LIST_FOOTER_STRIP_H,
+                backgroundColor: stripBg,
+                borderColor: stripBorder,
+                justifyContent: 'center',
+                alignItems: 'center',
+              },
+            ]}>
+            <Text
+              style={[styles.footerStripEmpty, { color: colors.primary, fontSize: metaSize, fontWeight: '800' }]}
+              numberOfLines={1}>
+              {t('products.forView')}
+            </Text>
+          </View>
+        ) : showWholesaleColumn ? (
           <View
             style={[
               styles.listFooterStrip,

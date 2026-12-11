@@ -26,6 +26,10 @@ import { useWishlist } from '@/contexts/wishlist-context';
 import { setPendingChatProduct } from '@/services/chat-pending';
 import { fetchProductById } from '@/services/product-api';
 import { rememberProductPreview } from '@/services/product-preview-cache';
+import {
+  ensureShopBrand,
+  peekShopBrand,
+} from '@/services/shop-brand-cache';
 import type { Product } from '@/types/product';
 import {
   compareAtForQty,
@@ -67,6 +71,7 @@ export function ProductQuickViewModal({
   const [qty, setQty] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const [similar, setSimilar] = useState<Product[]>([]);
+  const [shopLogoUrl, setShopLogoUrl] = useState('');
   const similarGenRef = useRef(0);
 
   useEffect(() => {
@@ -74,6 +79,34 @@ export function ProductQuickViewModal({
     setQty(1);
     setJustAdded(false);
   }, [product?.id]);
+
+  useEffect(() => {
+    if (!product) {
+      setShopLogoUrl('');
+      return;
+    }
+    const direct = String(product.shopId || shopId || '').trim();
+    const composite = String(product.id || '');
+    const sep = composite.indexOf('__');
+    const resolved =
+      direct || (sep > 0 ? composite.slice(0, sep) : '');
+    if (!resolved) {
+      setShopLogoUrl('');
+      return;
+    }
+    const cached = peekShopBrand(resolved);
+    if (cached?.logoUrl) {
+      setShopLogoUrl(cached.logoUrl);
+      return;
+    }
+    let cancelled = false;
+    void ensureShopBrand(resolved).then((brand) => {
+      if (!cancelled) setShopLogoUrl(brand?.logoUrl || '');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, product?.shopId, shopId]);
 
   useEffect(() => {
     if (!product?.id) {
@@ -198,6 +231,7 @@ export function ProductQuickViewModal({
     const qs = new URLSearchParams();
     const name = product.shopName?.trim();
     if (name) qs.set('name', name);
+    if (shopLogoUrl) qs.set('logo', shopLogoUrl);
     const q = qs.toString();
     const href =
       `/shop/${encodeURIComponent(shopId)}${q ? `?${q}` : ''}` as Href;
@@ -300,13 +334,54 @@ export function ProductQuickViewModal({
                 disabled={!resolveShopId()}
                 onPress={openShop}
                 hitSlop={12}
-                style={{ marginBottom: 6, alignSelf: 'flex-start' }}>
+                style={{
+                  marginBottom: 6,
+                  alignSelf: 'flex-start',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  maxWidth: '100%',
+                }}>
+                {shopLogoUrl ? (
+                  <ExpoImage
+                    source={{ uri: shopLogoUrl }}
+                    style={{
+                      width: 16,
+                      height: 16,
+                      borderRadius: 4,
+                      backgroundColor: colors.inputBg,
+                    }}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <View
+                    style={{
+                      width: 16,
+                      height: 16,
+                      borderRadius: 4,
+                      backgroundColor: colors.primaryMuted,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Text
+                      style={{
+                        color: colors.primary,
+                        fontSize: 8,
+                        fontWeight: '700',
+                        lineHeight: 10,
+                      }}
+                      numberOfLines={1}>
+                      {product.shopName.trim().slice(0, 2).toUpperCase()}
+                    </Text>
+                  </View>
+                )}
                 <Text
                   style={{
                     color: colors.primary,
                     fontSize: fs(12),
                     fontWeight: '700',
                     textDecorationLine: 'underline',
+                    flexShrink: 1,
                   }}
                   numberOfLines={1}>
                   {product.shopName}

@@ -26,6 +26,7 @@ import {
   type ShopStorefront,
 } from '@/services/product-api';
 import { rememberProductPreview } from '@/services/product-preview-cache';
+import { rememberShopBrand } from '@/services/shop-brand-cache';
 import { rememberShopChromeSession } from '@/services/shop-session';
 import type { Product } from '@/types/product';
 import { getCategoryId, getCategoryName } from '@/types/product';
@@ -67,10 +68,13 @@ export default function ShopCatalogScreen() {
     setLoading(true);
     try {
       const { shop: nextShop, products } = await fetchShopStorefront(shopId, token);
+      const nextName = nextShop.name || nameParam || t('messages.shopFallback');
+      const nextLogo = nextShop.logoUrl || logoParam;
+      rememberShopBrand(shopId, { name: nextName, logoUrl: nextLogo });
       setShop({
         ...nextShop,
-        name: nextShop.name || nameParam || t('messages.shopFallback'),
-        logoUrl: nextShop.logoUrl || logoParam,
+        name: nextName,
+        logoUrl: nextLogo,
       });
       setAllProducts(products);
       setError('');
@@ -166,7 +170,9 @@ export default function ShopCatalogScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScrollView
         contentContainerStyle={{
-          paddingBottom: showBottomNav ? 24 + 64 + insets.bottom : Math.max(insets.bottom, 28),
+          paddingBottom: showBottomNav
+            ? 24 + 64 + insets.bottom
+            : Math.max(insets.bottom, 28),
         }}
         keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}>

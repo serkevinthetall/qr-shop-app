@@ -1,8 +1,16 @@
 'use no memo';
 
 import type { BottomTabBarButtonProps } from 'expo-router/tabs';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { useRevealLiquidTabBar } from '@/contexts/liquid-tab-bar-visibility';
 import { hapticTabPress } from '@/utils/haptics';
@@ -16,6 +24,86 @@ type Spark = {
   size: number;
   spin: number;
 };
+
+type HapticTabPressableProps = {
+  children: ReactNode;
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+  accessibilityRole?: 'button';
+};
+
+/**
+ * Same press pop + haptic + birthday confetti as Home tabs.
+ * Safe outside the Tabs navigator (shop storefront bar).
+ */
+export function HapticTabPressable({
+  children,
+  onPress,
+  style,
+  accessibilityLabel,
+  accessibilityRole = 'button',
+}: HapticTabPressableProps) {
+  const revealTabBar = useRevealLiquidTabBar();
+  const scale = useRef(new Animated.Value(1)).current;
+  const popAnim = useRef<Animated.CompositeAnimation | null>(null);
+  const [burstKey, setBurstKey] = useState(0);
+
+  const pressInPop = () => {
+    popAnim.current?.stop();
+    popAnim.current = Animated.timing(scale, {
+      toValue: 0.88,
+      duration: 70,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    });
+    popAnim.current.start();
+  };
+
+  const pressOutPop = () => {
+    popAnim.current?.stop();
+    popAnim.current = Animated.sequence([
+      Animated.spring(scale, {
+        toValue: 1.12,
+        friction: 4,
+        tension: 340,
+        useNativeDriver: true,
+      }),
+      Animated.spring(scale, {
+        toValue: 1,
+        friction: 6,
+        tension: 220,
+        useNativeDriver: true,
+      }),
+    ]);
+    popAnim.current.start();
+  };
+
+  return (
+    <Pressable
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      android_ripple={null}
+      style={style}
+      onPressIn={() => {
+        hapticTabPress();
+        revealTabBar();
+        pressInPop();
+        setBurstKey((k) => k + 1);
+      }}
+      onPressOut={() => {
+        pressOutPop();
+      }}>
+      <View style={styles.content} pointerEvents="box-none">
+        {burstKey > 0 ? <TabConfettiBurst key={burstKey} /> : null}
+        <Animated.View style={[styles.popLayer, { transform: [{ scale }] }]}>
+          {children}
+        </Animated.View>
+      </View>
+    </Pressable>
+  );
+}
 
 /**
  * Tab pressable: stronger haptic + icon pop + tiny birthday confetti burst.

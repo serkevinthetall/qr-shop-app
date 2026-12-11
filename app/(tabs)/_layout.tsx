@@ -1,7 +1,6 @@
 'use no memo';
 
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { BlurView } from 'expo-blur';
 import { Redirect, Tabs } from 'expo-router';
 import { BottomTabBar, type BottomTabBarProps } from 'expo-router/tabs';
 import React from 'react';
@@ -24,25 +23,18 @@ import { useChat } from '@/contexts/chat-context';
 import { useLanguage } from '@/contexts/language-context';
 import {
   LiquidTabBarVisibilityProvider,
-  useLiquidTabBarGlassSuspended,
   useLiquidTabBarTranslateY,
 } from '@/contexts/liquid-tab-bar-visibility';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useResponsive } from '@/hooks/use-responsive';
 import {
   ANDROID_TAB_BAR_CONTENT_HEIGHT,
-  isLiquidTabBarEnabled,
-  LIQUID_BLUR_INTENSITY,
   LIQUID_TAB_PILL_HEIGHT,
-  liquidTabBarBlurTint,
   liquidTabBarIconActive,
   liquidTabBarIconHaloFill,
   liquidTabBarIconInactive,
   liquidTabBarLabelActive,
   liquidTabBarLabelInactive,
-  liquidTabBarSuspendedFill,
-  liquidTabBarUnderlay,
-  liquidTabBarWash,
 } from '@/utils/liquid-ui';
 
 const PILL_HEIGHT = LIQUID_TAB_PILL_HEIGHT;
@@ -177,27 +169,15 @@ function TabLabel({
   );
 }
 
-/** Frosted pill behind tab icons — iOS floating only (theme-aware). */
+/** Solid white (or dark) pill fill — no blur / no transparency. */
 function LiquidTabBarBackground() {
   const { isDark } = useThemeMode();
-  const glassSuspended = useLiquidTabBarGlassSuspended();
-
-  if (glassSuspended) {
-    return (
-      <View style={[styles.glassPill, { backgroundColor: liquidTabBarSuspendedFill(isDark) }]} />
-    );
-  }
-
+  const colors = useAppColors();
   return (
-    <View style={styles.glassPill} pointerEvents="none">
-      <BlurView
-        intensity={LIQUID_BLUR_INTENSITY}
-        tint={liquidTabBarBlurTint(isDark)}
-        style={styles.glassPillFill}
-      />
-      <View style={[styles.glassPillFill, { backgroundColor: liquidTabBarUnderlay(isDark) }]} />
-      <View style={[styles.glassPillFill, { backgroundColor: liquidTabBarWash(isDark) }]} />
-    </View>
+    <View
+      pointerEvents="none"
+      style={[styles.glassPill, { backgroundColor: isDark ? colors.tabBar : '#FFFFFF' }]}
+    />
   );
 }
 
@@ -207,6 +187,10 @@ function LiquidFloatingTabBar(props: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const translateY = useLiquidTabBarTranslateY();
   const pillWidth = Math.round(width * PILL_WIDTH_RATIO);
+
+  const { isDark } = useThemeMode();
+  const colors = useAppColors();
+  const pillBg = isDark ? colors.tabBar : '#FFFFFF';
 
   return (
     <Animated.View
@@ -218,13 +202,18 @@ function LiquidFloatingTabBar(props: BottomTabBarProps) {
           {
             width: pillWidth,
             marginBottom: Math.max(insets.bottom, 12),
+            backgroundColor: pillBg,
+            opacity: 1,
           },
         ]}>
-        <View style={styles.pillShadow} pointerEvents="none" />
         <BottomTabBar
           {...props}
           insets={{ ...props.insets, bottom: 0 }}
-          style={{ width: pillWidth, alignSelf: 'center' }}
+          style={{
+            width: pillWidth,
+            alignSelf: 'center',
+            backgroundColor: pillBg,
+          }}
         />
       </View>
     </Animated.View>
@@ -240,9 +229,9 @@ function TabLayoutInner() {
   const { showBottomNav, isWebsiteLayout } = useResponsive();
   const isAndroid = Platform.OS === 'android';
   const isMyanmar = language === 'my';
-  // Floating pill only on liquid iOS. Android + older iOS = flat full-width bar.
+  // iOS (+ web phone): solid floating white pill. Android: flat strip.
   // Website layout never uses the floating pill (bottom bar is hidden).
-  const floating = showBottomNav && !isAndroid && isLiquidTabBarEnabled();
+  const floating = showBottomNav && !isAndroid;
 
   // Wait for session restore — otherwise a web tab hard-nav hits !user and
   // Redirects to login before kv/AsyncStorage finishes.
@@ -263,9 +252,10 @@ function TabLayoutInner() {
   const phoneTabBarStyle = floating
     ? {
         height: PILL_HEIGHT,
-        backgroundColor: 'transparent',
+        backgroundColor: isDark ? colors.tabBar : '#FFFFFF',
         borderTopWidth: 0,
         elevation: 0,
+        shadowOpacity: 0,
         paddingTop: 4,
         paddingBottom: 4,
         paddingHorizontal: 8,
@@ -436,26 +426,17 @@ const styles = StyleSheet.create({
   },
   barShell: {
     borderRadius: 999,
-    overflow: 'visible',
-  },
-  pillShadow: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.01)',
+    overflow: 'hidden',
     shadowColor: '#000',
-    shadowOpacity: 0.22,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 12,
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 10,
   },
   glassPill: {
     ...StyleSheet.absoluteFill,
     borderRadius: 999,
     overflow: 'hidden',
-  },
-  glassPillFill: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: 999,
   },
   iconSlot: {
     width: ICON_SLOT,

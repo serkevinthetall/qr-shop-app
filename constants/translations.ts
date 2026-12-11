@@ -166,6 +166,7 @@ const en: TranslationTree = {
     bogoPayHint: 'Deal · pay for {pay} of {qty}',
     wholesaleApplied: 'Wholesale price applied ({n} and above).',
     notAvailableWholesale: 'Wholesale not available',
+    forView: 'For View',
     outOfStock: 'Out of stock',
     onlyNLeft: 'Only {n} left',
   },
@@ -708,7 +709,7 @@ const my: TranslationTree = {
     invalidCredentials: 'အီးမေးလ် သို့မဟုတ် စကားဝှက် မမှန်ကန်ပါ။',
     wrongRole: 'ဤအကောင့်သည် App ဝယ်ယူသူ မဟုတ်ပါ။ Register လုပ်ပါ၊ သို့မဟုတ် buyer အကောင့်ဖြင့် ဝင်ပါ။',
     oneTimeAccount:
-      'ဤအကောင့်သည် one-time အကောင့်ဖြစ်သည်။ Admin ထံ စကားဝှက် သတ်မှတ်ခိုင်းပါ၊ သို့မဟုတ် App တွင် Register လုပ်ပါ။',
+      'ဤအကောင့်သည် တစ်ကြိမ် ဝယ်ယူခြင်း အကောင့်ဖြစ်သည်။ Admin ထံ စကားဝှက် သတ်မှတ်ခိုင်းပါ၊ သို့မဟုတ် App တွင် Register လုပ်ပါ။',
     loginWarning:
       'နောက်ထပ် {remaining} ကြိမ်သာ ကျန်ပါသည်။ ထို့နောက် အကောင့်ကို {minutes} မိနစ် ခဏ ပိတ်ထားပါမည်။',
     tooManyAttempts: 'ကျေးဇူးပြု၍ {seconds} စက္ကန့် စောင့်ပြီးမှ ထပ်မံကြိုးစားပါ။',
@@ -766,6 +767,7 @@ const my: TranslationTree = {
     bogoPayHint: 'ပရိုမိုးရှင်း · {qty} ခုတွင် {pay} ခုသာ ပေးချေရမည်',
     wholesaleApplied: 'လက်ကားစျေး သက်ရောက်နေသည် ({n} ခုနှင့်အထက်)။',
     notAvailableWholesale: 'လက်ကား မရရှိနိုင်ပါ',
+    forView: 'ကြည့်ရှုရန်သာ',
     outOfStock: 'စတော့ ကုန်',
     onlyNLeft: '{n} ခုသာ ကျန်သည်',
   },

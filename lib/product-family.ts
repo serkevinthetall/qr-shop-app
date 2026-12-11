@@ -93,7 +93,8 @@ export function collapseVariantsForGrid(products: Product[]): Product[] {
       {
         ...rep,
         stock: members.length > 1 ? (anyUnknown ? undefined : stockSum) : rep.stock,
-        canOrder: members.some((m) => m.canOrder !== false),
+        /** Explicit true only — catalog-only (`false`) must stay For View. */
+        canOrder: members.some((m) => m.canOrder === true),
         /** Family cards open options instead of adding a random sibling. */
         variantCount: members.length,
         promotion: deal.promotion ?? rep.promotion,

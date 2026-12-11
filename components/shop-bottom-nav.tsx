@@ -1,24 +1,31 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useRouter, type Href } from 'expo-router';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HapticTabPressable } from '@/components/haptic-tab';
 import { useCart } from '@/contexts/cart-context';
 import { useChat } from '@/contexts/chat-context';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useResponsive } from '@/hooks/use-responsive';
-import { hapticLight } from '@/utils/haptics';
 import {
-  isLiquidTabBarEnabled,
+  ANDROID_TAB_BAR_CONTENT_HEIGHT,
   LIQUID_TAB_PILL_HEIGHT,
   liquidTabBarIconInactive,
   liquidTabBarLabelInactive,
-  liquidTabBarUnderlay,
-  liquidTabBarWash,
 } from '@/utils/liquid-ui';
 
 type TabKey = 'products' | 'cart' | 'orders' | 'account';
+
+/** Same width ratio as main Home `LiquidFloatingTabBar`. */
+const PILL_WIDTH_RATIO = 0.8;
 
 const TABS: {
   key: TabKey;
@@ -26,32 +33,33 @@ const TABS: {
   icon: keyof typeof MaterialIcons.glyphMap;
   labelKey: 'tabs.products' | 'tabs.cart' | 'tabs.orders' | 'tabs.account';
 }[] = [
-  { key: 'products', href: '/(tabs)' as Href, icon: 'storefront', labelKey: 'tabs.products' },
+  { key: 'products', href: '/(tabs)' as Href, icon: 'inventory-2', labelKey: 'tabs.products' },
   { key: 'cart', href: '/(tabs)/cart' as Href, icon: 'shopping-cart', labelKey: 'tabs.cart' },
   { key: 'orders', href: '/(tabs)/orders' as Href, icon: 'receipt-long', labelKey: 'tabs.orders' },
   { key: 'account', href: '/(tabs)/account' as Href, icon: 'person', labelKey: 'tabs.account' },
 ];
 
 /**
- * Phone bottom bar for the root shop storefront (outside Tabs navigator).
- * Same rule as main tabs: show on phone / native / browser &lt; 768; hide on website ≥ 768.
+ * Phone bottom bar for the shop storefront (outside Tabs).
+ * iOS (+ web phone): solid floating white pill. Android: flat strip.
+ * Tab press = same haptic + pop + easter burst as Home.
  */
 export function ShopBottomNav() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const colors = useAppColors();
   const { isDark } = useThemeMode();
-  const { t, fs, language } = useLanguage();
+  const { t, language } = useLanguage();
   const { showBottomNav } = useResponsive();
   const { totalItems } = useCart();
   const { unreadCount } = useChat();
 
-  /** Previous rule: never show bottom nav on wide website chrome. */
   if (!showBottomNav) return null;
 
-  const floating =
-    Platform.OS !== 'android' && isLiquidTabBarEnabled();
-  const bottomPad = floating ? Math.max(insets.bottom, 10) : Math.max(insets.bottom, 8);
+  const isAndroid = Platform.OS === 'android';
+  const isMyanmar = language === 'my';
+  const floating = !isAndroid;
   const inactiveColor = floating
     ? liquidTabBarIconInactive(isDark)
     : colors.tabIconDefault;
@@ -64,53 +72,56 @@ export function ShopBottomNav() {
       {TABS.map((tab) => {
         const badgeCount =
           tab.key === 'cart' ? totalItems : tab.key === 'account' ? unreadCount : 0;
+        const label = t(tab.labelKey);
         return (
-          <Pressable
+          <HapticTabPressable
             key={tab.key}
-            accessibilityRole="button"
-            accessibilityLabel={t(tab.labelKey)}
-            onPress={() => {
-              hapticLight();
-              router.push(tab.href);
-            }}
-            style={styles.item}
-            hitSlop={4}>
-            <View style={styles.iconWrap}>
-              <MaterialIcons name={tab.icon} size={22} color={inactiveColor} />
-              {badgeCount > 0 ? (
-                <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-                  <Text style={styles.badgeText}>
-                    {badgeCount > 99 ? '99+' : badgeCount}
-                  </Text>
-                </View>
-              ) : null}
+            accessibilityLabel={label}
+            onPress={() => router.push(tab.href)}
+            style={styles.item}>
+            <View style={styles.itemInner}>
+              <View style={styles.iconWrap}>
+                <MaterialIcons name={tab.icon} size={24} color={inactiveColor} />
+                {badgeCount > 0 ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>
+                      {badgeCount > 99 ? '99+' : badgeCount}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text
+                // Don't clip Myanmar ink (same as MarketplaceTabBar).
+                allowFontScaling={false}
+                style={[
+                  styles.tabLabel,
+                  floating ? styles.tabLabelFloating : styles.tabLabelFlat,
+                  isMyanmar ? styles.tabLabelMyanmar : null,
+                  { color: inactiveLabel },
+                ]}>
+                {label}
+              </Text>
             </View>
-            <Text
-              style={{
-                color: inactiveLabel,
-                fontSize: fs(10),
-                fontWeight: '600',
-                marginTop: 2,
-              }}
-              numberOfLines={1}>
-              {t(tab.labelKey)}
-            </Text>
-          </Pressable>
+          </HapticTabPressable>
         );
       })}
     </View>
   );
 
   if (floating) {
+    const pillWidth = Math.round(width * PILL_WIDTH_RATIO);
+    const pillHeight = LIQUID_TAB_PILL_HEIGHT + (isMyanmar ? 4 : 0);
+    const pillBg = isDark ? colors.tabBar : '#FFFFFF';
     return (
-      <View pointerEvents="box-none" style={[styles.floatWrap, { paddingBottom: bottomPad }]}>
+      <View pointerEvents="box-none" style={styles.barDock}>
         <View
           style={[
-            styles.pill,
+            styles.barShell,
             {
-              backgroundColor: liquidTabBarWash(isDark),
-              borderColor: liquidTabBarUnderlay(isDark),
-              height: LIQUID_TAB_PILL_HEIGHT + (language === 'my' ? 4 : 0),
+              width: pillWidth,
+              height: pillHeight,
+              marginBottom: Math.max(insets.bottom, 12),
+              backgroundColor: pillBg,
             },
           ]}>
           {barInner}
@@ -119,6 +130,7 @@ export function ShopBottomNav() {
     );
   }
 
+  const androidBottomPad = Math.max(insets.bottom, 8);
   return (
     <View
       style={[
@@ -126,8 +138,21 @@ export function ShopBottomNav() {
         {
           backgroundColor: colors.tabBar,
           borderTopColor: colors.tabBarBorder,
-          paddingBottom: bottomPad,
-          paddingTop: language === 'my' ? 6 : 8,
+          ...(isAndroid
+            ? {
+                height:
+                  ANDROID_TAB_BAR_CONTENT_HEIGHT +
+                  androidBottomPad +
+                  (isMyanmar ? 4 : 0),
+                paddingTop: 6,
+                paddingBottom: androidBottomPad,
+                elevation: 0,
+                shadowOpacity: 0,
+              }
+            : {
+                paddingBottom: androidBottomPad,
+                paddingTop: isMyanmar ? 4 : 8,
+              }),
         },
       ]}>
       {barInner}
@@ -140,7 +165,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 4,
   },
-  floatWrap: {
+  barDock: {
     position: 'absolute',
     left: 0,
     right: 0,
@@ -148,24 +173,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 20,
   },
-  pill: {
-    width: '88%',
-    maxWidth: 420,
+  barShell: {
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'visible',
     paddingHorizontal: 8,
+    paddingTop: 4,
+    paddingBottom: 4,
     justifyContent: 'center',
-    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 10,
   },
   row: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    width: '100%',
   },
   item: {
     flex: 1,
+    minWidth: 0,
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
+  },
+  itemInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
   },
   iconWrap: {
     width: 28,
@@ -173,21 +210,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tabLabel: {
+    fontWeight: '600',
+    textAlign: 'center',
+    width: '100%',
+    includeFontPadding: false,
+    overflow: 'visible',
+    ...(Platform.OS === 'android'
+      ? { textAlignVertical: 'center' as const }
+      : null),
+  },
+  tabLabelFloating: {
+    fontSize: 10,
+    marginTop: 1,
+  },
+  tabLabelFlat: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  tabLabelMyanmar: {
+    fontSize: 11,
+    lineHeight: 16,
+    paddingTop: Platform.OS === 'android' ? 1 : 0,
+  },
   badge: {
     position: 'absolute',
-    top: -4,
     right: -8,
+    top: -4,
+    minHeight: 16,
     minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    paddingHorizontal: 3,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 999,
+    backgroundColor: '#ef4444',
+    paddingHorizontal: 4,
   },
   badgeText: {
-    color: '#fff',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '700',
-    lineHeight: 11,
+    color: '#fff',
   },
 });
