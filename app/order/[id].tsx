@@ -10,7 +10,6 @@ import { LiquidSurface } from '@/components/liquid-surface';
 import { useAuth } from '@/contexts/auth-context';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
-import { useReorder } from '@/hooks/use-reorder';
 import { getUserFacingError } from '@/services/auth-error';
 import {
   fetchOrderById,
@@ -57,7 +56,6 @@ export default function OrderDetailScreen() {
   const { isDark } = useThemeMode();
   const { token } = useAuth();
   const { t, fs, lh } = useLanguage();
-  const { reorder, reorderingId } = useReorder();
   const { id, shopId: shopIdParam } = useLocalSearchParams<{
     id: string;
     shopId?: string;
@@ -365,21 +363,6 @@ export default function OrderDetailScreen() {
           </LiquidSurface>
         ))}
 
-        <Button
-          mode="contained"
-          icon="cart-arrow-down"
-          loading={reorderingId === order.id}
-          disabled={reorderingId !== null || lines.length === 0}
-          onPress={() => reorder(order.id, lines)}
-          style={styles.reorderButton}
-          contentStyle={styles.reorderButtonContent}
-          labelStyle={{ fontSize: fs(15), lineHeight: lh(15), fontWeight: '700' }}>
-          {reorderingId === order.id ? t('orders.reordering') : t('orders.reorder')}
-        </Button>
-
-        <Button mode="outlined" onPress={() => router.back()} style={styles.footerBackButton}>
-          {t('orderDetail.backToOrders')}
-        </Button>
       </ScrollView>
     </SafeAreaView>
   );
@@ -607,16 +590,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     fontWeight: '700',
     textAlign: 'right',
-  },
-  reorderButton: {
-    marginTop: 8,
-    borderRadius: 14,
-  },
-  reorderButtonContent: {
-    paddingVertical: 6,
-  },
-  footerBackButton: {
-    marginTop: 12,
   },
   errorText: {
     marginBottom: 16,
