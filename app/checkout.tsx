@@ -2,8 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    Alert,
-    findNodeHandle,
+      findNodeHandle,
     Image,
     Platform,
     Pressable,
@@ -14,6 +13,7 @@ import {
     UIManager,
     View,
 } from 'react-native';
+import { showAlert } from '@/utils/show-alert';
 import { Button } from 'react-native-paper';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -151,7 +151,7 @@ export default function CheckoutScreen() {
     const msg = String(message || '').trim();
     if (!msg) return;
     setError(msg);
-    Alert.alert(t('checkout.placeFailedTitle'), msg);
+    showAlert(t('checkout.placeFailedTitle'), msg);
     requestAnimationFrame(() => {
       scrollRef.current?.scrollToEnd?.({ animated: true });
     });

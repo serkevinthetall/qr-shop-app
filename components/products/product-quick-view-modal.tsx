@@ -1,7 +1,6 @@
 import { Image as ExpoImage } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Modal,
   Platform,
   Pressable,
@@ -37,6 +36,7 @@ import {
   wholesaleQtyHint,
 } from '@/types/product';
 import { hapticLight, hapticSuccess } from '@/utils/haptics';
+import { showAlert } from '@/utils/show-alert';
 
 type Props = {
   product: Product | null;
@@ -152,7 +152,7 @@ export function ProductQuickViewModal({
 
   function notifyStockMax() {
     if (stockMax == null || stockMax <= 0) return;
-    Alert.alert(
+    showAlert(
       t('checkout.stockShortageTitle'),
       t('products.onlyNLeft', { n: stockMax }),
     );

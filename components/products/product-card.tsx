@@ -1,7 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   Keyboard,
   LayoutAnimation,
@@ -23,6 +22,7 @@ import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
+import { showAlert } from '@/utils/show-alert';
 import {
   bogoCartSplit,
   isPromotionLive,
@@ -143,7 +143,7 @@ function CardQtyControl({
 
   const notifyStockMax = () => {
     if (stock == null || stock <= 0) return;
-    Alert.alert(
+    showAlert(
       t('checkout.stockShortageTitle'),
       t('products.onlyNLeft', { n: stock }),
     );
@@ -798,7 +798,7 @@ export function CartLineItem({
 
   const notifyStockMax = () => {
     if (stockMax == null || stockMax <= 0) return;
-    Alert.alert(
+    showAlert(
       t('checkout.stockShortageTitle'),
       t('products.onlyNLeft', { n: stockMax }),
     );

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -39,6 +39,7 @@ import {
 import { hapticLight, hapticSuccess } from '@/utils/haptics';
 import { isLiquidUiEnabled, liquidDetailHeaderTint, liquidGlassFill } from '@/utils/liquid-ui';
 import { getProductDescription, getProductDescriptionSections } from '@/utils/product-text';
+import { showAlert } from '@/utils/show-alert';
 
 export default function ProductDetailScreen() {
   const router = useRouter();
@@ -237,7 +238,7 @@ export default function ProductDetailScreen() {
 
   const notifyStockMax = () => {
     if (stockMax == null || stockMax <= 0) return;
-    Alert.alert(
+    showAlert(
       t('checkout.stockShortageTitle'),
       t('products.onlyNLeft', { n: stockMax }),
     );
