@@ -105,11 +105,15 @@ function useProductCartQty(productId: string) {
 function CardQtyControl({
   product,
   onCartFeedback,
+  onOpenOptions,
 }: {
   product: Product;
   onCartFeedback?: CartFeedback;
+  /** Variant family — open options instead of adding a random SKU. */
+  onOpenOptions?: () => void;
 }) {
   const colors = useAppColors();
+  const { t } = useLanguage();
   const { isDark } = useThemeMode();
   const { rs } = useResponsive();
   const { addToCart, updateQuantity, removeFromCart } = useCart();
@@ -118,6 +122,11 @@ function CardQtyControl({
   const [draft, setDraft] = useState(String(quantity));
   const inputRef = useRef<TextInput>(null);
   const liquid = isLiquidUiEnabled();
+  const stock =
+    product.stock == null ? null : Math.max(0, Math.floor(Number(product.stock) || 0));
+  const oos =
+    product.canOrder === false ||
+    (stock != null && stock <= 0 && product.sellWhenOutOfStock !== true);
 
   useEffect(() => {
     setDraft(String(quantity));
@@ -152,6 +161,12 @@ function CardQtyControl({
     inputRef.current?.blur();
     Keyboard.dismiss();
 
+    if (onOpenOptions) {
+      hapticLight();
+      onOpenOptions();
+      return;
+    }
+
     if (quantity <= 0) {
       hapticSuccess();
       addToCart(product, 1);
@@ -174,6 +189,25 @@ function CardQtyControl({
     }
     updateQuantity(product.id, quantity - 1);
   };
+
+  /** Not buyable (Marketplace/App off, OOS) — hide quick-add +. */
+  if (oos && quantity <= 0) {
+    if (stock != null && stock <= 0 && product.sellWhenOutOfStock !== true) {
+      return (
+        <Text
+          style={{
+            fontSize: rs(10),
+            fontWeight: '600',
+            color: colors.textMuted,
+            flexShrink: 0,
+          }}
+          numberOfLines={1}>
+          {t('products.outOfStock')}
+        </Text>
+      );
+    }
+    return null;
+  }
 
   if (quantity <= 0) {
     const radius = btnSize / 2;
@@ -398,7 +432,13 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
               {product.name}
             </Text>
           </Pressable>
-          <CardQtyControl product={product} onCartFeedback={onCartFeedback} />
+          <CardQtyControl
+            product={product}
+            onCartFeedback={onCartFeedback}
+            onOpenOptions={
+              (product.variantCount ?? 1) > 1 ? onPressCard : undefined
+            }
+          />
         </View>
 
         <View
@@ -623,7 +663,13 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
                 {t('products.retail')}
               </Text>
             </View>
-            <CardQtyControl product={product} onCartFeedback={onCartFeedback} />
+            <CardQtyControl
+              product={product}
+              onCartFeedback={onCartFeedback}
+              onOpenOptions={
+                (product.variantCount ?? 1) > 1 ? onPressCard : undefined
+              }
+            />
           </View>
         </View>
 

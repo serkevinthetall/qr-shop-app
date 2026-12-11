@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+    Alert,
     findNodeHandle,
     Image,
     Platform,
@@ -146,9 +147,19 @@ export default function CheckoutScreen() {
   const [promptStoreRating, setPromptStoreRating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const showCheckoutFailure = useCallback((message: string) => {
+    const msg = String(message || '').trim();
+    if (!msg) return;
+    setError(msg);
+    Alert.alert(t('checkout.placeFailedTitle'), msg);
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollToEnd?.({ animated: true });
+    });
+  }, [t]);
+
   const handleAddressError = useCallback((message: string) => {
-    setError(message);
-  }, []);
+    showCheckoutFailure(message);
+  }, [showCheckoutFailure]);
 
   const handleFulfillmentChange = useCallback((method: FulfillmentMethod) => {
     setFulfillmentMethod((prev) => (prev === method ? prev : method));
@@ -407,12 +418,12 @@ export default function CheckoutScreen() {
 
   const handleCheckout = async () => {
     if (!token) {
-      setError(t('checkout.errorNotSignedIn'));
+      showCheckoutFailure(t('checkout.errorNotSignedIn'));
       return;
     }
 
     if (!checkoutShopId || !checkoutItems.length) {
-      setError(
+      showCheckoutFailure(
         shopGroups.length > 1
           ? t('cart.selectShopToCheckout')
           : t('checkout.errorEmptyCart'),
@@ -421,7 +432,7 @@ export default function CheckoutScreen() {
     }
 
     if (fulfillmentClosed) {
-      setError(t('fulfillment.closedCheckout'));
+      showCheckoutFailure(t('fulfillment.closedCheckout'));
       return;
     }
 
@@ -437,7 +448,7 @@ export default function CheckoutScreen() {
       }
 
       if (walletSelected && !slipLocalUri) {
-        setError(t('checkout.errorUploadScreenshot'));
+        showCheckoutFailure(t('checkout.errorUploadScreenshot'));
         return;
       }
 
@@ -530,7 +541,7 @@ export default function CheckoutScreen() {
           }, 50);
           return;
         }
-        setError(
+        showCheckoutFailure(
           t('checkout.errorNotEnoughStock', {
             name: stockFromApi.name,
             available: stockFromApi.available,
@@ -579,12 +590,19 @@ export default function CheckoutScreen() {
               return;
             }
           }
-          setError(
+          showCheckoutFailure(
             t('checkout.errorNotEnoughStock', { name, available }),
           );
         } else {
-          const message = getUserFacingError(err, t('errors.checkoutFailed'), t);
-          if (message) setError(message);
+          const apiMsg =
+            err instanceof OrderApiError && err.message.trim()
+              ? err.message.trim()
+              : '';
+          const message =
+            apiMsg ||
+            getUserFacingError(err, t('errors.checkoutFailed'), t) ||
+            t('errors.checkoutFailed');
+          showCheckoutFailure(message);
         }
       }
     } finally {

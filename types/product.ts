@@ -29,6 +29,8 @@ export type Product = {
   shopName?: string;
   /** Variant family id — siblings share this. */
   templateId?: string;
+  /** Collapsed grid family size (>1 → card + opens options). */
+  variantCount?: number;
   name: string;
   list_price: number;
   /** Retail unit when API also exposes wholesale for this viewer. */

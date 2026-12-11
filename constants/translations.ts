@@ -166,6 +166,7 @@ const en: TranslationTree = {
     bogoPayHint: 'Deal · pay for {pay} of {qty}',
     wholesaleApplied: 'Wholesale price applied ({n} and above).',
     notAvailableWholesale: 'Wholesale not available',
+    outOfStock: 'Out of stock',
   },
   orderDetail: {
     title: 'Order Detail',
@@ -476,6 +477,7 @@ const en: TranslationTree = {
     deliveryNotesPlaceholder: 'Add a note for the rider (optional)',
     orderNote: 'Order Note',
     placeOrder: 'Place Order',
+    placeFailedTitle: 'Order could not be placed',
     selectDate: 'Tap to select date',
     successTitle: 'Thank you for your order',
     successMessage:
@@ -763,6 +765,7 @@ const my: TranslationTree = {
     bogoPayHint: 'ပရိုမိုးရှင်း · {qty} ခုတွင် {pay} ခုသာ ပေးချေရမည်',
     wholesaleApplied: 'လက်ကားစျေး သက်ရောက်နေသည် ({n} ခုနှင့်အထက်)။',
     notAvailableWholesale: 'လက်ကား မရရှိနိုင်ပါ',
+    outOfStock: 'စတော့ ကုန်',
   },
   orderDetail: {
     title: 'အော်ဒါ အသေးစိတ်',
@@ -1072,6 +1075,7 @@ const my: TranslationTree = {
     deliveryNotesPlaceholder: 'ပို့ဆောင်သူအတွက် မှတ်ချက် (ရွေးချယ်နိုင်)',
     orderNote: 'အော်ဒါ မှတ်ချက်',
     placeOrder: 'အော်ဒါတင်မည်',
+    placeFailedTitle: 'အော်ဒါ မတင်နိုင်ပါ',
     selectDate: 'ရက်ရွေးရန် နှိပ်ပါ',
     successTitle: 'အော်ဒါတင်ခြင်း အောင်မြင်ပါသည်။ ✅',
     successMessage:

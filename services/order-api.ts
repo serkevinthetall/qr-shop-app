@@ -493,9 +493,16 @@ export async function checkoutOrder(token: string, payload: CheckoutPayload) {
     /** Only send when the buyer actually filled them — no empty placeholders. */
     if (buyerNote) pkg.buyerNote = buyerNote;
     if (preferredDeliveryDate) pkg.preferredDeliveryDate = preferredDeliveryDate;
+    /**
+     * Pickup also needs townshipId — Platform same-state gate.
+     * Delivery / Express need address + township for fee calculation.
+     */
+    if (payload.townshipId) pkg.townshipId = payload.townshipId;
     if (fulfillment === 'delivery' || fulfillment === 'express') {
       if (payload.addressText) pkg.address = payload.addressText;
-      if (payload.townshipId) pkg.townshipId = payload.townshipId;
+    } else if (fulfillment === 'pickup') {
+      if (payload.addressText) pkg.address = payload.addressText;
+      else pkg.address = 'Pickup at shop';
     }
     return pkg;
   });

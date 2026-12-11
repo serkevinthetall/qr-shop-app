@@ -94,6 +94,8 @@ export function collapseVariantsForGrid(products: Product[]): Product[] {
         ...rep,
         stock: members.length > 1 ? (anyUnknown ? undefined : stockSum) : rep.stock,
         canOrder: members.some((m) => m.canOrder !== false),
+        /** Family cards open options instead of adding a random sibling. */
+        variantCount: members.length,
         promotion: deal.promotion ?? rep.promotion,
       },
       deal.badge || rep.ribbon?.name,
