@@ -77,6 +77,7 @@ export default function ShopCatalogScreen() {
     } catch (err) {
       const message = getUserFacingError(err, t('errors.loadProducts'), t);
       if (message) setError(message);
+      setAllProducts([]);
       setShop({
         id: shopId,
         name: nameParam || t('messages.shopFallback'),
@@ -329,34 +330,39 @@ export default function ShopCatalogScreen() {
             ) : null}
 
             {showBrowse ? (
-              <>
-                <View
-                  style={[
-                    styles.searchBox,
-                    { borderColor: colors.border, backgroundColor: colors.card },
-                  ]}>
-                  <MaterialIcons name="search" size={18} color={colors.textMuted} />
-                  <TextInput
-                    value={searchQuery}
-                    onChangeText={(v) => {
-                      setSearchQuery(v);
-                      if (tab !== 'shop') setTab('shop');
-                    }}
-                    placeholder={t('messages.searchThisShop')}
-                    placeholderTextColor={colors.textMuted}
-                    style={{
-                      flex: 1,
-                      color: colors.text,
-                      fontSize: fs(14),
-                      paddingVertical: 0,
-                    }}
-                    {...inputCaretProps(isDark)}
-                  />
-                </View>
+              <View
+                style={[
+                  styles.searchBox,
+                  { borderColor: colors.border, backgroundColor: colors.card },
+                ]}>
+                <MaterialIcons name="search" size={18} color={colors.textMuted} />
+                <TextInput
+                  value={searchQuery}
+                  onChangeText={(v) => {
+                    setSearchQuery(v);
+                    if (tab !== 'shop') setTab('shop');
+                  }}
+                  placeholder={t('messages.searchThisShop')}
+                  placeholderTextColor={colors.textMuted}
+                  style={{
+                    flex: 1,
+                    color: colors.text,
+                    fontSize: fs(14),
+                    paddingVertical: 0,
+                  }}
+                  {...inputCaretProps(isDark)}
+                />
+              </View>
+            ) : null}
+
+            {/** Category chips + grid/list on one row (same as Marketplace shop). */}
+            <View style={styles.browseRow}>
+              {showBrowse ? (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 8, paddingBottom: 8, paddingTop: 4 }}>
+                  style={{ flex: 1, minWidth: 0 }}
+                  contentContainerStyle={{ gap: 8, alignItems: 'center', paddingVertical: 2 }}>
                   <Chip
                     label={t('messages.categoryAll')}
                     active={categoryId === 'all'}
@@ -371,14 +377,22 @@ export default function ShopCatalogScreen() {
                     />
                   ))}
                 </ScrollView>
-              </>
-            ) : null}
-
-            <View style={styles.countRow}>
-              <Text style={{ color: colors.textMuted, fontSize: fs(11), fontWeight: '700' }}>
-                {t('messages.productsCount', { n: String(products.length) })}
-              </Text>
-              <View style={[styles.viewToggle, { borderColor: colors.border }]}>
+              ) : (
+                <Text
+                  style={{
+                    flex: 1,
+                    color: colors.textMuted,
+                    fontSize: fs(11),
+                    fontWeight: '700',
+                  }}>
+                  {t('messages.productsCount', { n: String(products.length) })}
+                </Text>
+              )}
+              <View
+                style={[
+                  styles.viewToggle,
+                  { borderColor: colors.border, flexShrink: 0 },
+                ]}>
                 <Pressable
                   onPress={() => setViewMode('grid')}
                   style={[
@@ -411,6 +425,18 @@ export default function ShopCatalogScreen() {
                 </Pressable>
               </View>
             </View>
+
+            {showBrowse ? (
+              <Text
+                style={{
+                  color: colors.textMuted,
+                  fontSize: fs(11),
+                  fontWeight: '700',
+                  marginBottom: 10,
+                }}>
+                {t('messages.productsCount', { n: String(products.length) })}
+              </Text>
+            ) : null}
 
             {products.length === 0 ? (
               <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 32 }}>
@@ -520,11 +546,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginBottom: 8,
   },
-  countRow: {
+  browseRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
+    gap: 8,
+    marginBottom: 10,
   },
   viewToggle: {
     flexDirection: 'row',

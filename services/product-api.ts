@@ -245,9 +245,16 @@ function mapShopMeta(row: MallRow, fallbackId: string): ShopStorefront {
   };
 }
 
+type ShopProductsPayload = {
+  shop?: MallRow;
+  products?: MallRow[];
+};
+
 /**
- * Shop page chrome from public shop meta; products from QR App catalog
- * so retail/wholesale follows allowed-buyer rules (not Marketplace website SKUs).
+ * Shop storefront: same published inventory as Marketplace `/s/:id`
+ * (`GET /api/shops/:id/products`). Card + uses App channel (`sellOnApp` /
+ * `canOrderApp`); Catalog-only SKUs stay visible without quick-add.
+ * Falls back to `/api/app/catalog?shopId=` when the shop site isn't published.
  */
 export async function fetchShopStorefront(
   shopId: string,
@@ -272,13 +279,98 @@ export async function fetchShopStorefront(
     };
   }
 
-  const [metaRes, products] = await Promise.all([
-    apiRequest<unknown>(`/api/shops/${encodeURIComponent(id)}`),
-    fetchProductsForShop(id, token, 200),
+  const emptyShop = (): ShopStorefront => ({
+    id,
+    name: '',
+    tagline: '',
+    logoUrl: '',
+    coverUrl: '',
+    phone: '',
+    location: '',
+    township: '',
+    aboutText: '',
+    websitePublished: false,
+  });
+
+  const [metaRes, siteRes, appProducts] = await Promise.all([
+    apiRequest<unknown>(`/api/shops/${encodeURIComponent(id)}`).catch(() => null),
+    apiRequest<unknown>(`/api/shops/${encodeURIComponent(id)}/products`).catch(
+      () => null,
+    ),
+    fetchProductsForShop(id, token, 200).catch(() => [] as Product[]),
   ]);
-  const meta = unwrapPlatformData<MallRow>(metaRes.data);
+
+  const meta =
+    (metaRes && unwrapPlatformData<MallRow>(metaRes.data)) ||
+    (siteRes &&
+      unwrapPlatformData<ShopProductsPayload>(siteRes.data)?.shop) ||
+    null;
   const shop = mapShopMeta(meta || {}, id);
-  return { shop, products };
+
+  const sitePayload =
+    siteRes && siteRes.response.ok
+      ? unwrapPlatformData<ShopProductsPayload>(siteRes.data)
+      : null;
+  const siteRows = Array.isArray(sitePayload?.products) ? sitePayload!.products! : [];
+
+  if (siteRows.length > 0) {
+    /** Prefer Platform canOrderApp; else match app-catalog ids (sellOnApp). */
+    const appIds = new Set<string>();
+    for (const p of appProducts) {
+      const pid = String(p.productId || '').trim();
+      if (pid) appIds.add(pid);
+      const raw = String(p.id || '');
+      const sep = raw.indexOf('__');
+      if (sep > 0) appIds.add(raw.slice(sep + 2));
+      else if (raw) appIds.add(raw);
+    }
+
+    const mapped = siteRows.map((row) => {
+      const productId = String(row.productId || row.id || '').trim();
+      const compositeId = productId.includes('__')
+        ? productId
+        : `${id}__${productId}`;
+      const canOrderApp =
+        row.canOrderApp === true ||
+        row.sellOnApp === true ||
+        appIds.has(productId) ||
+        appIds.has(String(row.id || ''));
+      return mapAppProduct({
+        ...row,
+        id: compositeId,
+        productId,
+        shopId: id,
+        shopName: shop.name || row.shopName || row.brand,
+        brand: shop.name || row.brand,
+        priceKs: row.priceB2cKs ?? row.priceKs,
+        canOrder: canOrderApp,
+      });
+    });
+
+    return {
+      shop: {
+        ...shop,
+        websitePublished: true,
+        name: shop.name || String(sitePayload?.shop?.name || ''),
+        logoUrl:
+          shop.logoUrl ||
+          resolvePlatformMediaUrl(
+            getApiBaseUrl(),
+            String(sitePayload?.shop?.logoUrl || ''),
+          ),
+        coverUrl:
+          shop.coverUrl ||
+          resolvePlatformMediaUrl(
+            getApiBaseUrl(),
+            String(sitePayload?.shop?.coverUrl || ''),
+          ),
+        tagline: shop.tagline || String(sitePayload?.shop?.tagline || ''),
+      },
+      products: collapseVariantsForGrid(mapped),
+    };
+  }
+
+  return { shop: shop.name ? shop : { ...emptyShop(), ...shop }, products: appProducts };
 }
 
 export async function fetchProductById(
