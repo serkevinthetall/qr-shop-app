@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 /**
  * In-shop chrome session — when checkout finishes from a shop page,
  * success returns to that shop instead of Orders.
+ * Web uses localStorage so track-order refresh keeps store context (light B).
  */
 const KEY = 'qrapp.shop.chrome.session';
 
@@ -11,8 +12,8 @@ let memoryShopId: string | null = null;
 function readWeb(): string | null {
   if (Platform.OS !== 'web') return null;
   try {
-    if (typeof sessionStorage === 'undefined') return null;
-    const v = String(sessionStorage.getItem(KEY) || '').trim();
+    if (typeof localStorage === 'undefined') return null;
+    const v = String(localStorage.getItem(KEY) || '').trim();
     return v || null;
   } catch {
     return null;
@@ -22,9 +23,9 @@ function readWeb(): string | null {
 function writeWeb(shopId: string | null) {
   if (Platform.OS !== 'web') return;
   try {
-    if (typeof sessionStorage === 'undefined') return;
-    if (shopId) sessionStorage.setItem(KEY, shopId);
-    else sessionStorage.removeItem(KEY);
+    if (typeof localStorage === 'undefined') return;
+    if (shopId) localStorage.setItem(KEY, shopId);
+    else localStorage.removeItem(KEY);
   } catch {
     /* ignore */
   }

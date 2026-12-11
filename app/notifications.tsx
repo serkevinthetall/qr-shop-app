@@ -114,7 +114,15 @@ export default function NotificationsScreen() {
         return;
       }
       if (isOrder && item.order_id) {
-        router.push(`/order/${encodeURIComponent(item.order_id)}` as Href);
+        const shopId = String(item.shop_id || '').trim();
+        if (shopId) {
+          router.push({
+            pathname: '/order/[id]',
+            params: { id: String(item.order_id), shopId },
+          } as Href);
+        } else {
+          router.push(`/order/${encodeURIComponent(item.order_id)}` as Href);
+        }
       }
     };
 

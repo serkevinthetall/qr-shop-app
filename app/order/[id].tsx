@@ -24,6 +24,7 @@ import {
   type Order,
   type OrderLine,
 } from '@/services/order-api';
+import { rememberShopChromeSession } from '@/services/shop-session';
 import { formatPrice } from '@/types/product';
 import { formatMyanmarDateTime } from '@/utils/datetime';
 import { isLiquidUiEnabled, liquidGlassBorder, liquidGlassFill } from '@/utils/liquid-ui';
@@ -57,7 +58,13 @@ export default function OrderDetailScreen() {
   const { token } = useAuth();
   const { t, fs, lh } = useLanguage();
   const { reorder, reorderingId } = useReorder();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, shopId: shopIdParam } = useLocalSearchParams<{
+    id: string;
+    shopId?: string;
+  }>();
+  const queryShopId = String(
+    Array.isArray(shopIdParam) ? shopIdParam[0] : shopIdParam || '',
+  ).trim();
   const liquid = isLiquidUiEnabled();
   const cardBorder = liquid ? liquidGlassBorder(isDark) : colors.border;
   const safeEdges = liquid ? (['bottom'] as const) : (['top', 'bottom'] as const);
@@ -68,6 +75,10 @@ export default function OrderDetailScreen() {
   const [comingLater, setComingLater] = useState<DeliveryBucketItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (queryShopId) rememberShopChromeSession(queryShopId);
+  }, [queryShopId]);
 
   const loadOrder = useCallback(async () => {
     if (!token || !id) {

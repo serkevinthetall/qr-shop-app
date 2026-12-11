@@ -548,7 +548,17 @@ export default function OrdersScreen() {
             itemCount={itemCounts[item.id]}
             colors={colors}
             lang={lang}
-            onPress={() => router.push(`/order/${item.id}` as Href)}
+            onPress={() => {
+              const shopId = String(item.partner_id?.[0] || '').trim();
+              if (shopId && shopId !== '0') {
+                router.push({
+                  pathname: '/order/[id]',
+                  params: { id: String(item.id), shopId },
+                } as Href);
+                return;
+              }
+              router.push(`/order/${item.id}` as Href);
+            }}
           />
         )}
       />
