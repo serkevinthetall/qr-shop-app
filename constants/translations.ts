@@ -167,6 +167,7 @@ const en: TranslationTree = {
     wholesaleApplied: 'Wholesale price applied ({n} and above).',
     notAvailableWholesale: 'Wholesale not available',
     outOfStock: 'Out of stock',
+    onlyNLeft: 'Only {n} left',
   },
   orderDetail: {
     title: 'Order Detail',
@@ -766,6 +767,7 @@ const my: TranslationTree = {
     wholesaleApplied: 'လက်ကားစျေး သက်ရောက်နေသည် ({n} ခုနှင့်အထက်)။',
     notAvailableWholesale: 'လက်ကား မရရှိနိုင်ပါ',
     outOfStock: 'စတော့ ကုန်',
+    onlyNLeft: '{n} ခုသာ ကျန်သည်',
   },
   orderDetail: {
     title: 'အော်ဒါ အသေးစိတ်',

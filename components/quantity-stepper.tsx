@@ -20,6 +20,8 @@ type QuantityStepperProps = {
   min?: number;
   max?: number;
   onDecreaseAtMin?: () => void;
+  /** Fired when + / typed qty would go above max. */
+  onAttemptAboveMax?: () => void;
   fontSize?: number;
   iconSize?: number;
   style?: StyleProp<ViewStyle>;
@@ -34,6 +36,7 @@ export function QuantityStepper({
   min = 1,
   max,
   onDecreaseAtMin,
+  onAttemptAboveMax,
   fontSize = 16,
   iconSize = 18,
   style,
@@ -68,6 +71,9 @@ export function QuantityStepper({
       return;
     }
 
+    if (max != null && parsed > max) {
+      onAttemptAboveMax?.();
+    }
     const next = max != null ? Math.min(parsed, max) : parsed;
     onChange(next);
     setDraft(String(next));
@@ -93,6 +99,10 @@ export function QuantityStepper({
     hapticLight();
 
     const current = resolveDraftValue();
+    if (max != null && current >= max) {
+      onAttemptAboveMax?.();
+      return;
+    }
     const next = max != null ? Math.min(current + 1, max) : current + 1;
     onChange(next);
   };

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -230,6 +230,19 @@ export default function ProductDetailScreen() {
     });
   }, [loadProduct, productId]);
 
+  const stockMax =
+    product && product.sellWhenOutOfStock !== true && product.stock != null
+      ? Math.max(0, Math.floor(Number(product.stock) || 0))
+      : undefined;
+
+  const notifyStockMax = () => {
+    if (stockMax == null || stockMax <= 0) return;
+    Alert.alert(
+      t('checkout.stockShortageTitle'),
+      t('products.onlyNLeft', { n: stockMax }),
+    );
+  };
+
   const handleAddToCart = () => {
     if (!product) {
       return;
@@ -248,7 +261,9 @@ export default function ProductDetailScreen() {
 
     Keyboard.dismiss();
     hapticSuccess();
-    addToCart(product, quantity);
+    const qty =
+      stockMax != null ? Math.min(Math.max(1, quantity), Math.max(1, stockMax)) : quantity;
+    addToCart(product, qty);
     setSnackbar(labels.added);
   };
 
@@ -562,6 +577,8 @@ export default function ProductDetailScreen() {
           <QuantityStepper
             value={quantity}
             onChange={setQuantity}
+            max={stockMax}
+            onAttemptAboveMax={notifyStockMax}
             fontSize={rs(16)}
             iconSize={18}
             borderColor={liquid ? liquidGlassFill(isDark) : colors.border}

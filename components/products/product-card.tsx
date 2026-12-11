@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   Keyboard,
   LayoutAnimation,
@@ -123,7 +124,11 @@ function CardQtyControl({
   const inputRef = useRef<TextInput>(null);
   const liquid = isLiquidUiEnabled();
   const stock =
-    product.stock == null ? null : Math.max(0, Math.floor(Number(product.stock) || 0));
+    product.sellWhenOutOfStock === true
+      ? null
+      : product.stock == null
+        ? null
+        : Math.max(0, Math.floor(Number(product.stock) || 0));
   const oos =
     product.canOrder === false ||
     (stock != null && stock <= 0 && product.sellWhenOutOfStock !== true);
@@ -134,6 +139,14 @@ function CardQtyControl({
 
   const bumpFeedback = () => {
     onCartFeedback?.(product);
+  };
+
+  const notifyStockMax = () => {
+    if (stock == null || stock <= 0) return;
+    Alert.alert(
+      t('checkout.stockShortageTitle'),
+      t('products.onlyNLeft', { n: stock }),
+    );
   };
 
   const applyQuantity = (next: number) => {
@@ -153,6 +166,13 @@ function CardQtyControl({
       return;
     }
 
+    if (stock != null && parsed > stock) {
+      notifyStockMax();
+      applyQuantity(stock);
+      setDraft(String(stock));
+      return;
+    }
+
     applyQuantity(parsed);
     setDraft(String(Math.max(parsed, 0)));
   };
@@ -168,9 +188,18 @@ function CardQtyControl({
     }
 
     if (quantity <= 0) {
+      if (stock != null && stock < 1) {
+        notifyStockMax();
+        return;
+      }
       hapticSuccess();
       addToCart(product, 1);
       bumpFeedback();
+      return;
+    }
+
+    if (stock != null && quantity >= stock) {
+      notifyStockMax();
       return;
     }
 
@@ -743,6 +772,12 @@ export function CartLineItem({
   const promo = productPromotionOf(product);
   const { paidQty, freeQty } = bogoCartSplit(quantity, promo);
   const showBogoSplit = promo.kind === 'bogo' && freeQty > 0;
+  const stockMax =
+    product.sellWhenOutOfStock === true
+      ? undefined
+      : product.stock == null
+        ? undefined
+        : Math.max(0, Math.floor(Number(product.stock) || 0));
 
   const animateAndRemove = () => {
     Animated.timing(opacity, {
@@ -759,6 +794,14 @@ export function CartLineItem({
 
   const handleDecreaseAtMin = () => {
     animateAndRemove();
+  };
+
+  const notifyStockMax = () => {
+    if (stockMax == null || stockMax <= 0) return;
+    Alert.alert(
+      t('checkout.stockShortageTitle'),
+      t('products.onlyNLeft', { n: stockMax }),
+    );
   };
 
   return (
@@ -813,6 +856,8 @@ export function CartLineItem({
               value={quantity}
               onChange={onQuantityChange}
               onDecreaseAtMin={handleDecreaseAtMin}
+              max={stockMax}
+              onAttemptAboveMax={notifyStockMax}
               fontSize={rs(15)}
               iconSize={16}
               borderColor={colors.border}

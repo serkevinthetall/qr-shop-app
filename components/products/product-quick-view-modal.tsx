@@ -1,6 +1,7 @@
 import { Image as ExpoImage } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Modal,
   Platform,
   Pressable,
@@ -147,6 +148,14 @@ export function ProductQuickViewModal({
       return;
     }
     setQty(Math.min(Math.max(1, n), Math.max(1, stockMax)));
+  }
+
+  function notifyStockMax() {
+    if (stockMax == null || stockMax <= 0) return;
+    Alert.alert(
+      t('checkout.stockShortageTitle'),
+      t('products.onlyNLeft', { n: stockMax }),
+    );
   }
 
   function handleAddToCart() {
@@ -370,6 +379,7 @@ export function ProductQuickViewModal({
                   onChange={onQtyChange}
                   min={1}
                   max={stockMax}
+                  onAttemptAboveMax={notifyStockMax}
                   borderColor={colors.border}
                   backgroundColor={colors.surface}
                   textColor={colors.text}
