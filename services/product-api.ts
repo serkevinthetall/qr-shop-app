@@ -229,10 +229,17 @@ export async function fetchVariantSiblings(
         String(p.templateId || '').trim() === tid &&
         (!shopId || String(p.shopId || '').trim() === shopId),
     );
-    if (!siblings.some((p) => p.id === product.id)) {
-      return [product, ...siblings];
+    const buyable = siblings.filter(
+      (p) =>
+        p.sellWhenOutOfStock === true ||
+        p.stock == null ||
+        Number(p.stock) > 0,
+    );
+    const pool = buyable.length > 0 ? buyable : siblings;
+    if (!pool.some((p) => p.id === product.id) && buyable.length === 0) {
+      return [product, ...pool];
     }
-    return siblings.length ? siblings : [product];
+    return pool.length ? pool : [product];
   } catch {
     return [product];
   }

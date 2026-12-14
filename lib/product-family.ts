@@ -59,15 +59,23 @@ function withRibbon(product: Product, badge?: string): Product {
   };
 }
 
+function isBuyerVisibleStock(p: Product): boolean {
+  if (p.sellWhenOutOfStock) return true;
+  if (p.stock == null) return true;
+  return Number(p.stock) > 0;
+}
+
 /**
  * One card per variant family (same as Marketplace grid).
  * Prefer the SKU that owns Buy X Get Y so add-to-cart hits the correct productId.
+ * Out-of-stock SKUs are omitted unless sell-when-OOS is on.
  */
 export function collapseVariantsForGrid(products: Product[]): Product[] {
   const order: string[] = [];
   const buckets = new Map<string, Product[]>();
 
   for (const p of products) {
+    if (!isBuyerVisibleStock(p)) continue;
     const key = familyKey(p);
     if (!buckets.has(key)) {
       order.push(key);

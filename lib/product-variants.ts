@@ -1,6 +1,13 @@
 import type { Product } from '@/types/product';
 
-/** Sibling SKUs for the same shop + templateId. */
+function isBuyerVisibleStock(p: Product): boolean {
+  if (p.sellWhenOutOfStock) return true;
+  if (p.stock == null) return true;
+  return Number(p.stock) > 0;
+}
+
+/** Sibling SKUs for the same shop + templateId.
+ *  Out-of-stock options are hidden unless sell-when-OOS is on. */
 export function getVariantSiblings(product: Product, all: Product[]): Product[] {
   const tid = String(product.templateId ?? '').trim();
   if (!tid) return [product];
@@ -8,8 +15,11 @@ export function getVariantSiblings(product: Product, all: Product[]): Product[] 
   const siblings = all.filter(
     (p) =>
       String(p.templateId ?? '').trim() === tid &&
-      (!shop || String(p.shopId ?? '').trim() === shop),
+      (!shop || String(p.shopId ?? '').trim() === shop) &&
+      (isBuyerVisibleStock(p) || p.id === product.id),
   );
+  const buyable = siblings.filter(isBuyerVisibleStock);
+  if (buyable.length > 0) return buyable;
   return siblings.length ? siblings : [product];
 }
 
