@@ -40,10 +40,34 @@ function Section({
   );
 }
 
-/** Buyer PDP food sheet — under price/qty when merchant enabled food info. */
+/** Buyer PDP additional-info sheet (food facts or custom sections). */
 export function ProductFoodInfoSheet({ foodInfo, labels }: Props) {
   const colors = useAppColors();
   if (!foodInfo?.enabled) return null;
+
+  if (foodInfo.kind === 'custom') {
+    const sections = (foodInfo.sections || []).filter(
+      (s) => s.title?.trim() || s.body?.trim(),
+    );
+    if (!sections.length) return null;
+    return (
+      <View style={styles.wrap}>
+        {sections.map((s, i) => (
+          <Section
+            key={`${s.title}-${i}`}
+            title={s.title.trim() || '—'}
+            borderColor={colors.border}
+            titleColor={colors.text}>
+            {s.body?.trim() ? (
+              <Text style={[styles.body, { color: colors.textMuted }]}>
+                {s.body.trim()}
+              </Text>
+            ) : null}
+          </Section>
+        ))}
+      </View>
+    );
+  }
 
   const hasIngredients =
     Boolean(foodInfo.ingredientsEn?.trim()) ||
