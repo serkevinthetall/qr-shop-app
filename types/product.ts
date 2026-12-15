@@ -31,6 +31,11 @@ export type Product = {
   templateId?: string;
   /** Collapsed grid family size (>1 → card + opens options). */
   variantCount?: number;
+  /** Family retail range on collapsed cards (Marketplace parity). */
+  familyPriceMinKs?: number;
+  familyPriceMaxKs?: number;
+  /** Soft badge when some sibling options are sold out. */
+  someSoldOut?: boolean;
   /** Color / size / … — wishlist + picker use SKU-level attrs. */
   attributes?: Record<string, string>;
   name: string;

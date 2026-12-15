@@ -462,35 +462,63 @@ export async function fetchProductById(
     return { product, similarProducts: [] as Product[] };
   }
 
-  const categoryId = String(product.categoryId || '').trim();
-  if (!categoryId) {
-    return { product, similarProducts: [] as Product[] };
+  /** mapAppProduct stores category on categ_id / public_categ_ids (not categoryId). */
+  const categoryId = String(
+    (Array.isArray(product.categ_id) ? product.categ_id[0] : '') ||
+      product.public_categ_ids?.[0] ||
+      '',
+  ).trim();
+  const tid = String(product.templateId || '').trim();
+  const productShop = String(product.shopId || '').trim();
+  const scopedShop = shopOnly || undefined;
+
+  /** Drop this SKU and its own variant siblings so “Similar” is other products. */
+  function notSelfOrVariant(item: Product) {
+    if (item.id === product.id) return false;
+    if (
+      tid &&
+      String(item.templateId || '').trim() === tid &&
+      String(item.shopId || '').trim() === productShop
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  async function loadSimilarPool(opts: {
+    categoryId?: string;
+    shopId?: string;
+  }) {
+    const rows = await fetchAppCatalogRowsRaw({
+      limit: Math.max(similarLimit + 24, 48),
+      page: 1,
+      categoryId: opts.categoryId,
+      shopId: opts.shopId,
+      token,
+    });
+    return collapseVariantsForGrid(rows.filter(notSelfOrVariant)).slice(
+      0,
+      similarLimit,
+    );
   }
 
   try {
-    const scopedShop = shopOnly || undefined;
-    const rows = await fetchAppCatalogPage({
-      limit: Math.max(similarLimit + 8, 24),
-      page: 1,
-      categoryId,
-      shopId: scopedShop,
-      token,
-    });
-    const tid = String(product.templateId || '').trim();
-    const productShop = String(product.shopId || '').trim();
-    const similarProducts = rows
-      .filter((item) => {
-        if (item.id === product.id) return false;
-        if (
-          tid &&
-          String(item.templateId || '').trim() === tid &&
-          String(item.shopId || '').trim() === productShop
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .slice(0, similarLimit);
+    /** 1) Same category (Marketplace-style). */
+    let similarProducts =
+      categoryId.length > 0
+        ? await loadSimilarPool({ categoryId, shopId: scopedShop })
+        : [];
+
+    /**
+     * 2) Variant families often leave same-category empty on App (only siblings
+     *    share the category). Fall back to other products from the same shop.
+     */
+    if (!similarProducts.length && productShop) {
+      similarProducts = await loadSimilarPool({
+        shopId: scopedShop || productShop,
+      });
+    }
+
     return { product, similarProducts };
   } catch {
     return { product, similarProducts: [] as Product[] };

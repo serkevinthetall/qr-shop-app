@@ -168,6 +168,7 @@ const en: TranslationTree = {
     notAvailableWholesale: 'Wholesale not available',
     forView: 'For View',
     outOfStock: 'Out of stock',
+    someSoldOut: 'Some sold out',
     onlyNLeft: 'Only {n} left',
   },
   orderDetail: {
@@ -770,6 +771,7 @@ const my: TranslationTree = {
     notAvailableWholesale: 'လက်ကား မရရှိနိုင်ပါ',
     forView: 'ကြည့်ရှုရန်သာ',
     outOfStock: 'စတော့ ကုန်',
+    someSoldOut: 'အချို့ ကုန်',
     onlyNLeft: '{n} ခုသာ ကျန်သည်',
   },
   orderDetail: {

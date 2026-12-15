@@ -359,14 +359,25 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
     !catalogOnly &&
     (hasWholesale || product.wholesaleUnavailable === true || retail != null);
   const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
+  const familyRange =
+    isFamily &&
+    product.familyPriceMinKs != null &&
+    product.familyPriceMaxKs != null
+      ? product.familyPriceMinKs === product.familyPriceMaxKs
+        ? formatPrice(product.familyPriceMinKs)
+        : `${formatPrice(product.familyPriceMinKs)} – ${formatPrice(product.familyPriceMaxKs)}`
+      : null;
+  const retailDisplay = familyRange || formatPrice(retailPrice);
   const retailCompare =
+    !isFamily &&
     product.compare_at != null &&
     Number(product.compare_at) > retailPrice
       ? Math.floor(Number(product.compare_at))
       : null;
   const promo = productPromotionOf(product);
   const wsPercent = hasWholesale ? percentOffChip(promo, 'wholesale') : null;
-  const retailPercent = percentOffChip(promo, 'retail');
+  const retailPercent = !isFamily ? percentOffChip(promo, 'retail') : null;
+  const someSoldOut = Boolean(product.someSoldOut);
   const stripBg = liquid
     ? isDark
       ? 'rgba(42, 157, 152, 0.22)'
@@ -435,6 +446,20 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
             ) : product.ribbon ? (
               <ProductRibbonBadge ribbon={product.ribbon} />
             ) : null}
+            {someSoldOut ? (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.someSoldOutBadge,
+                  { backgroundColor: isDark ? 'rgba(0,0,0,0.55)' : 'rgba(68,64,60,0.75)' },
+                ]}>
+                <Text
+                  style={{ color: '#fff', fontSize: badgeSize, fontWeight: '700' }}
+                  numberOfLines={1}>
+                  {t('products.someSoldOut')}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </Pressable>
         <Pressable
@@ -472,13 +497,37 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
               {product.name}
             </Text>
           </Pressable>
-          <CardQtyControl
-            product={product}
-            onCartFeedback={onCartFeedback}
-            onOpenOptions={
-              (product.variantCount ?? 1) > 1 ? onPressCard : undefined
-            }
-          />
+          {isFamily ? (
+            <Pressable
+              onPress={onPressCard}
+              disabled={!onPressCard}
+              accessibilityRole="button"
+              accessibilityLabel={t('wishlist.chooseVariant')}
+              style={[
+                styles.plusOnly,
+                {
+                  width: Math.max(rs(32), 32),
+                  height: Math.max(rs(32), 32),
+                  borderRadius: Math.max(rs(32), 32) / 2,
+                  backgroundColor: colors.primary,
+                },
+              ]}>
+              <View
+                pointerEvents="none"
+                style={[
+                  StyleSheet.absoluteFill,
+                  styles.plusGlassCover,
+                  { borderRadius: Math.max(rs(32), 32) / 2 },
+                ]}
+              />
+              <MaterialCommunityIcons name="plus" size={rs(22)} color="#FFFFFF" />
+            </Pressable>
+          ) : (
+            <CardQtyControl
+              product={product}
+              onCartFeedback={onCartFeedback}
+            />
+          )}
         </View>
 
         <View
@@ -515,7 +564,7 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
             <Text
               style={[styles.price, { color: stripFg, fontSize: priceSize }]}
               numberOfLines={1}>
-              {formatPrice(retailPrice)}
+              {retailDisplay}
             </Text>
           </Pressable>
 
@@ -609,14 +658,25 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
     !catalogOnly &&
     (hasWholesale || product.wholesaleUnavailable === true || retail != null);
   const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
+  const familyRange =
+    isFamily &&
+    product.familyPriceMinKs != null &&
+    product.familyPriceMaxKs != null
+      ? product.familyPriceMinKs === product.familyPriceMaxKs
+        ? formatPrice(product.familyPriceMinKs)
+        : `${formatPrice(product.familyPriceMinKs)} – ${formatPrice(product.familyPriceMaxKs)}`
+      : null;
+  const retailDisplay = familyRange || formatPrice(retailPrice);
   const retailCompare =
+    !isFamily &&
     product.compare_at != null &&
     Number(product.compare_at) > retailPrice
       ? Math.floor(Number(product.compare_at))
       : null;
   const promo = productPromotionOf(product);
   const wsPercent = hasWholesale ? percentOffChip(promo, 'wholesale') : null;
-  const retailPercent = percentOffChip(promo, 'retail');
+  const retailPercent = !isFamily ? percentOffChip(promo, 'retail') : null;
+  const someSoldOut = Boolean(product.someSoldOut);
   const stripBg = liquid
     ? isDark
       ? 'rgba(42, 157, 152, 0.22)'
@@ -624,6 +684,7 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
     : colors.primaryMuted;
   const stripFg = colors.text;
   const stripBorder = liquid ? liquidGlassBorder(isDark) : colors.border;
+  const btnSize = Math.max(rs(32), 32);
 
   return (
     <LiquidSurface
@@ -680,6 +741,21 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
         ) : product.ribbon ? (
           <ProductRibbonBadge ribbon={product.ribbon} />
         ) : null}
+        {someSoldOut ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.someSoldOutBadge,
+              styles.listSomeSoldOutBadge,
+              { backgroundColor: isDark ? 'rgba(0,0,0,0.55)' : 'rgba(68,64,60,0.75)' },
+            ]}>
+            <Text
+              style={{ color: '#fff', fontSize: badgeSize, fontWeight: '700' }}
+              numberOfLines={1}>
+              {t('products.someSoldOut')}
+            </Text>
+          </View>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={saved ? t('wishlist.remove') : t('wishlist.add')}
@@ -728,7 +804,7 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
                 <Text
                   style={[styles.price, { color: colors.text, fontSize: priceSize }]}
                   numberOfLines={1}>
-                  {formatPrice(retailPrice)}
+                  {retailDisplay}
                 </Text>
                 <View style={[styles.retailBadge, { backgroundColor: colors.primaryMuted }]}>
                   <Text
@@ -739,13 +815,29 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
                 </View>
               </>
             )}
-            <CardQtyControl
-              product={product}
-              onCartFeedback={onCartFeedback}
-              onOpenOptions={
-                (product.variantCount ?? 1) > 1 ? onPressCard : undefined
-              }
-            />
+            {isFamily ? (
+              <Pressable
+                onPress={onPressCard}
+                disabled={!onPressCard}
+                accessibilityRole="button"
+                accessibilityLabel={t('wishlist.chooseVariant')}
+                style={[
+                  styles.plusOnly,
+                  {
+                    width: btnSize,
+                    height: btnSize,
+                    borderRadius: btnSize / 2,
+                    backgroundColor: colors.primary,
+                  },
+                ]}>
+                <MaterialCommunityIcons name="plus" size={rs(22)} color="#FFFFFF" />
+              </Pressable>
+            ) : (
+              <CardQtyControl
+                product={product}
+                onCartFeedback={onCartFeedback}
+              />
+            )}
           </View>
         </View>
 
@@ -1060,6 +1152,19 @@ const styles = StyleSheet.create({
   gridPriceLabelMuted: {
     fontWeight: '600',
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  someSoldOutBadge: {
+    position: 'absolute',
+    left: 8,
+    bottom: 8,
+    zIndex: 3,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  listSomeSoldOutBadge: {
+    left: 6,
+    bottom: 6,
   },
   dealBadgeRow: {
     position: 'absolute',

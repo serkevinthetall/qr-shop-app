@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,9 +22,13 @@ import { useProductQuickView } from '@/contexts/product-quick-view-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useWishlist } from '@/contexts/wishlist-context';
 import { useResponsive } from '@/hooks/use-responsive';
+import {
+  variantAttrLabel,
+  variantOptionLabels,
+} from '@/lib/product-variants';
 import { onCatalogRefreshRequested } from '@/services/catalog-events';
 import { getUserFacingError } from '@/services/auth-error';
-import { fetchProductById } from '@/services/product-api';
+import { fetchProductById, fetchVariantSiblings } from '@/services/product-api';
 import { setPendingChatProduct } from '@/services/chat-pending';
 import { getProductPreview, rememberProductPreview } from '@/services/product-preview-cache';
 import type { Product } from '@/types/product';
@@ -59,7 +63,6 @@ export default function ProductDetailScreen() {
   const productId = String(id ?? '');
   /** When opened from a shop page, similar products stay in that store. */
   const similarShopId = String(shopIdParam ?? '').trim();
-  const saved = isSaved(productId);
 
   const labels =
     language === 'my'
@@ -111,6 +114,8 @@ export default function ProductDetailScreen() {
   const languageRef = useRef(language);
   const requestGenerationRef = useRef(0);
   const [product, setProduct] = useState<Product | null>(() => getProductPreview(productId));
+  const [siblings, setSiblings] = useState<Product[]>([]);
+  const [selectedSkuId, setSelectedSkuId] = useState(productId);
   const [similar, setSimilar] = useState<Product[]>([]);
   const [similarLoading, setSimilarLoading] = useState(false);
   const [detailsLoaded, setDetailsLoaded] = useState(false);
@@ -119,9 +124,37 @@ export default function ProductDetailScreen() {
   const [error, setError] = useState('');
   const [snackbar, setSnackbar] = useState('');
 
+  const sku = useMemo(
+    () => siblings.find((s) => s.id === selectedSkuId) ?? product,
+    [siblings, selectedSkuId, product],
+  );
+  const variantLabels = useMemo(() => variantOptionLabels(siblings), [siblings]);
+  const showVariantPicker = siblings.length > 1;
+  const saved = isSaved(sku?.id || productId);
+
   useEffect(() => {
     languageRef.current = language;
   }, [language]);
+
+  useEffect(() => {
+    if (!product) {
+      setSiblings([]);
+      return;
+    }
+    setSelectedSkuId(product.id);
+    setSiblings([product]);
+    let cancelled = false;
+    void fetchVariantSiblings(product, token).then((rows) => {
+      if (cancelled || !rows.length) return;
+      setSiblings(rows);
+      if (!rows.some((r) => r.id === product.id)) {
+        setSelectedSkuId(rows[0]!.id);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, token]);
 
   const loadProduct = useCallback(
     async (options?: { silent?: boolean }) => {
@@ -232,8 +265,8 @@ export default function ProductDetailScreen() {
   }, [loadProduct, productId]);
 
   const stockMax =
-    product && product.sellWhenOutOfStock !== true && product.stock != null
-      ? Math.max(0, Math.floor(Number(product.stock) || 0))
+    sku && sku.sellWhenOutOfStock !== true && sku.stock != null
+      ? Math.max(0, Math.floor(Number(sku.stock) || 0))
       : undefined;
 
   const notifyStockMax = () => {
@@ -245,17 +278,17 @@ export default function ProductDetailScreen() {
   };
 
   const handleAddToCart = () => {
-    if (!product) {
+    if (!sku) {
       return;
     }
     /** Pyramid: App catalog is sellOnApp only; still block OOS / canOrder false. */
-    if (product.canOrder === false) {
+    if (sku.canOrder === false) {
       return;
     }
     if (
-      !product.sellWhenOutOfStock &&
-      product.stock != null &&
-      Number(product.stock) <= 0
+      !sku.sellWhenOutOfStock &&
+      sku.stock != null &&
+      Number(sku.stock) <= 0
     ) {
       return;
     }
@@ -264,25 +297,25 @@ export default function ProductDetailScreen() {
     hapticSuccess();
     const qty =
       stockMax != null ? Math.min(Math.max(1, quantity), Math.max(1, stockMax)) : quantity;
-    addToCart(product, qty);
+    addToCart(sku, qty);
     setSnackbar(labels.added);
   };
 
   const handleMessageShop = () => {
-    if (!product?.shopId) {
+    if (!sku?.shopId) {
       setSnackbar(t('messages.noShop'));
       return;
     }
     Keyboard.dismiss();
     hapticLight();
-    const unit = unitPriceForQty(product, quantity);
-    setPendingChatProduct(product.shopId, {
-      productId: product.productId || product.id,
-      name: product.name,
+    const unit = unitPriceForQty(sku, quantity);
+    setPendingChatProduct(sku.shopId, {
+      productId: sku.productId || sku.id,
+      name: sku.name,
       priceLabel: formatPrice(unit),
-      imageUrl: getProductImageUri(product) || undefined,
+      imageUrl: getProductImageUri(sku) || undefined,
     });
-    router.push(`/chat/${encodeURIComponent(product.shopId)}` as Href);
+    router.push(`/chat/${encodeURIComponent(sku.shopId)}` as Href);
   };
 
   const openSimilarProduct = (item: Product) => {
@@ -334,13 +367,18 @@ export default function ProductDetailScreen() {
     );
   }
 
-  const description = getProductDescription(product);
-  const { longDescription, internalNotes } = getProductDescriptionSections(product);
+  if (!sku) {
+    return null;
+  }
+
+  const description = getProductDescription(sku);
+  const { longDescription, internalNotes } = getProductDescriptionSections(sku);
   const liquid = isLiquidUiEnabled();
-  const unitPrice = unitPriceForQty(product, quantity);
-  const compareAt = compareAtForQty(product, quantity);
-  const channelLabel = priceChannelLabel(product, t, quantity);
-  const qtyHint = wholesaleQtyHint(product, quantity, t);
+  const unitPrice = unitPriceForQty(sku, quantity);
+  const compareAt = compareAtForQty(sku, quantity);
+  const channelLabel = priceChannelLabel(sku, t, quantity);
+  const qtyHint = wholesaleQtyHint(sku, quantity, t);
+  const optionLabel = variantAttrLabel(sku);
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: colors.background }]}
@@ -371,12 +409,12 @@ export default function ProductDetailScreen() {
               { color: liquid && !isDark ? '#111827' : colors.text, fontSize: fs(18), lineHeight: lh(18) },
             ]}
             numberOfLines={1}>
-            {product.name}
+            {sku.name}
           </Text>
           <Pressable
             onPress={() => {
               hapticLight();
-              toggleWishlist(product);
+              toggleWishlist(sku);
             }}
             style={styles.iconButton}
             accessibilityRole="button"
@@ -397,17 +435,75 @@ export default function ProductDetailScreen() {
             keyboardDismissMode="on-drag">
           <View style={[styles.imageWrap, { backgroundColor: colors.inputBg }]}>
             <Image
-              source={{ uri: getProductImageUri(product) }}
+              source={{ uri: getProductImageUri(sku) }}
               style={styles.image}
               contentFit="cover"
               transition={200}
             />
-            {product.ribbon ? <ProductRibbonBadge ribbon={product.ribbon} /> : null}
+            {sku.ribbon ? <ProductRibbonBadge ribbon={sku.ribbon} /> : null}
           </View>
 
           <Text style={[styles.title, { color: colors.text, fontSize: fs(22), lineHeight: lh(22) }]}>
-            {product.name}
+            {sku.name}
           </Text>
+          {optionLabel ? (
+            <Text
+              style={{
+                color: colors.textMuted,
+                fontSize: fs(13),
+                fontWeight: '600',
+                marginBottom: 6,
+              }}
+              numberOfLines={1}>
+              {optionLabel}
+            </Text>
+          ) : null}
+
+          {showVariantPicker ? (
+            <View style={{ marginBottom: 12, gap: 8 }}>
+              <Text
+                style={{
+                  color: colors.textMuted,
+                  fontSize: fs(11),
+                  fontWeight: '700',
+                }}>
+                {t('wishlist.chooseVariant')}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {siblings.map((s, idx) => {
+                  const on = s.id === sku.id;
+                  const label = variantLabels[idx] || `Option ${idx + 1}`;
+                  return (
+                    <Pressable
+                      key={s.id}
+                      onPress={() => {
+                        hapticLight();
+                        setSelectedSkuId(s.id);
+                        setQuantity(1);
+                      }}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 999,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: on ? colors.primary : colors.border,
+                        backgroundColor: on ? colors.primaryMuted : colors.inputBg,
+                      }}>
+                      <Text
+                        style={{
+                          color: on ? colors.primary : colors.text,
+                          fontSize: fs(12),
+                          fontWeight: '700',
+                        }}>
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
           <Text
             style={{
               color: colors.textMuted,
@@ -447,7 +543,7 @@ export default function ProductDetailScreen() {
             </Text>
           ) : null}
 
-          {product.foodInfo?.enabled ? (
+          {sku.foodInfo?.enabled ? (
             <>
               <Text
                 style={[
@@ -457,7 +553,7 @@ export default function ProductDetailScreen() {
                 {labels.description}
               </Text>
               <ProductFoodInfoSheet
-                foodInfo={product.foodInfo}
+                foodInfo={sku.foodInfo}
                 labels={{
                   ingredients: labels.foodIngredients,
                   allergen: labels.foodAllergen,

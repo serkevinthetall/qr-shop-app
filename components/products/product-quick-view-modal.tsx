@@ -90,9 +90,26 @@ export function ProductQuickViewModal({
     void fetchVariantSiblings(product, token).then((rows) => {
       if (cancelled || !rows.length) return;
       setSiblings(rows);
-      if (!rows.some((r) => r.id === product.id)) {
-        setSelectedSkuId(rows[0]!.id);
+      const current = rows.find((r) => r.id === product.id);
+      const currentOk =
+        current &&
+        current.canOrder !== false &&
+        (current.sellWhenOutOfStock ||
+          current.stock == null ||
+          Number(current.stock) > 0);
+      if (currentOk) {
+        setSelectedSkuId(current.id);
+        return;
       }
+      const firstIn =
+        rows.find(
+          (r) =>
+            r.canOrder !== false &&
+            (r.sellWhenOutOfStock ||
+              r.stock == null ||
+              Number(r.stock) > 0),
+        ) ?? rows[0];
+      if (firstIn) setSelectedSkuId(firstIn.id);
     });
     return () => {
       cancelled = true;
@@ -142,9 +159,10 @@ export function ProductQuickViewModal({
           shopId: scopeShop,
         });
         if (cancelled || generation !== similarGenRef.current) return;
-        setSimilar(
-          full.similarProducts.filter((item) => item.id !== product.id),
+        const exclude = new Set(
+          [product.id, ...siblings.map((s) => s.id)].filter(Boolean),
         );
+        setSimilar(full.similarProducts.filter((item) => !exclude.has(item.id)));
       } catch {
         if (cancelled || generation !== similarGenRef.current) return;
         setSimilar([]);
@@ -153,7 +171,7 @@ export function ProductQuickViewModal({
     return () => {
       cancelled = true;
     };
-  }, [product?.id, shopId, token]);
+  }, [product?.id, shopId, token, siblings]);
 
   useEffect(() => {
     if (!justAdded) return;
@@ -448,10 +466,17 @@ export function ProductQuickViewModal({
                   {siblings.map((s, idx) => {
                     const on = s.id === sku.id;
                     const label = variantLabels[idx] || `Option ${idx + 1}`;
+                    const oos =
+                      s.canOrder === false ||
+                      (!s.sellWhenOutOfStock &&
+                        s.stock != null &&
+                        Number(s.stock) <= 0);
                     return (
                       <Pressable
                         key={s.id}
+                        disabled={oos}
                         onPress={() => {
+                          if (oos) return;
                           hapticLight();
                           setSelectedSkuId(s.id);
                           setQty(1);
@@ -463,14 +488,16 @@ export function ProductQuickViewModal({
                           borderWidth: StyleSheet.hairlineWidth,
                           borderColor: on ? colors.primary : colors.border,
                           backgroundColor: on ? colors.primaryMuted : colors.inputBg,
+                          opacity: oos ? 0.45 : 1,
                         }}>
                         <Text
                           style={{
                             color: on ? colors.primary : colors.text,
                             fontSize: fs(12),
                             fontWeight: '700',
+                            textDecorationLine: oos ? 'line-through' : 'none',
                           }}>
-                          {label}
+                          {oos ? `${label} · ${t('products.outOfStock')}` : label}
                         </Text>
                       </Pressable>
                     );
