@@ -159,9 +159,8 @@ function RootNavigator() {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    [MYANMAR_FONTS.regular]: require('../assets/fonts/Aka01-Regular.ttf'),
-    [MYANMAR_FONTS.medium]: require('../assets/fonts/Aka01-Medium.ttf'),
-    [MYANMAR_FONTS.bold]: require('../assets/fonts/Aka01-Bold.ttf'),
+    [MYANMAR_FONTS.regular]: require('../assets/fonts/Pyidaungsu-Regular.ttf'),
+    [MYANMAR_FONTS.bold]: require('../assets/fonts/Pyidaungsu-Bold.ttf'),
   });
 
   useEffect(() => {
