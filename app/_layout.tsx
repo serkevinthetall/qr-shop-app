@@ -2,13 +2,7 @@ import 'react-native-url-polyfill/auto';
 import '@/utils/ignore-dev-warnings';
 import '../global.css';
 
-import {
-  NotoSansMyanmar_400Regular,
-  NotoSansMyanmar_500Medium,
-  NotoSansMyanmar_600SemiBold,
-  NotoSansMyanmar_700Bold,
-  useFonts,
-} from '@expo-google-fonts/noto-sans-myanmar';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { NavigationBar } from 'expo-navigation-bar';
@@ -165,10 +159,9 @@ function RootNavigator() {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    NotoSansMyanmar_400Regular,
-    NotoSansMyanmar_500Medium,
-    NotoSansMyanmar_600SemiBold,
-    NotoSansMyanmar_700Bold,
+    [MYANMAR_FONTS.regular]: require('../assets/fonts/Aka01-Regular.ttf'),
+    [MYANMAR_FONTS.medium]: require('../assets/fonts/Aka01-Medium.ttf'),
+    [MYANMAR_FONTS.bold]: require('../assets/fonts/Aka01-Bold.ttf'),
   });
 
   useEffect(() => {

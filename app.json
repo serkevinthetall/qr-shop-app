@@ -24,11 +24,11 @@
           "remote-notification"
         ]
       },
-      "buildNumber": "38"
+      "buildNumber": "39"
     },
     "android": {
       "package": "com.qrshop.myanmar",
-      "versionCode": 38,
+      "versionCode": 39,
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.qrshop.myanmar",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
