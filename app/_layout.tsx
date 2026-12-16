@@ -16,6 +16,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
 import { getAppColors } from '@/constants/app-colors';
+import { MyanmarTypography } from '@/components/myanmar-typography';
 import { MYANMAR_FONTS } from '@/constants/fonts';
 import { hydratePreferredApiBase } from '@/constants/api';
 import { AndroidSystemNavScrim } from '@/components/android-system-nav-scrim';
@@ -197,7 +198,9 @@ export default function RootLayout() {
                         <ProductQuickViewProvider>
                           <WebNavProvider>
                             <NotificationBootstrap />
-                            <RootNavigator />
+                            <MyanmarTypography>
+                              <RootNavigator />
+                            </MyanmarTypography>
                             <WebNavDrawer />
                           </WebNavProvider>
                         </ProductQuickViewProvider>
