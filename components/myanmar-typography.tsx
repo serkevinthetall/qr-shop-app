@@ -6,11 +6,16 @@ import { useLanguage } from '@/contexts/language-context';
 
 const WEB_STYLE_ID = 'qrshop-app-myanmar-typography';
 
+/**
+ * Keep `material` / MaterialIcons in the stack: Expo icons are also
+ * [dir=auto] Text on web, and a Pyidaungsu-only !important face turns
+ * them into □/? tofu. Per-glyph fallback restores icon PUA characters.
+ */
 const WEB_CSS = `
 .lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]),
 .lang-my input,
 .lang-my textarea {
-  font-family: ${MYANMAR_FONTS.regular}, "Pyidaungsu", MyanmarText, sans-serif !important;
+  font-family: ${MYANMAR_FONTS.regular}, "Pyidaungsu", material, MaterialIcons, MyanmarText, sans-serif !important;
   line-height: 1.75 !important;
   overflow: visible !important;
   padding-top: 0.12em;
@@ -22,12 +27,12 @@ const WEB_CSS = `
 .lang-my .font-bold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]),
 .lang-my .font-extrabold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]),
 .lang-my .font-semibold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]) {
-  font-family: ${MYANMAR_FONTS.bold}, "Pyidaungsu", MyanmarText, sans-serif !important;
+  font-family: ${MYANMAR_FONTS.bold}, "Pyidaungsu", material, MaterialIcons, MyanmarText, sans-serif !important;
   font-weight: 700 !important;
 }
 .lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]).font-medium,
 .lang-my .font-medium[dir="auto"]:not([data-qr-icon]):not([data-qr-num]) {
-  font-family: ${MYANMAR_FONTS.medium}, "Pyidaungsu", MyanmarText, sans-serif !important;
+  font-family: ${MYANMAR_FONTS.medium}, "Pyidaungsu", material, MaterialIcons, MyanmarText, sans-serif !important;
   font-weight: 500 !important;
 }
 `;
