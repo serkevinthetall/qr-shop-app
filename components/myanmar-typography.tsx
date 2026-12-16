@@ -6,52 +6,83 @@ import { useLanguage } from '@/contexts/language-context';
 
 const WEB_STYLE_ID = 'qrshop-app-myanmar-typography';
 
-/**
- * Apply Pyidaungsu to copy only.
- *
- * Expo / Paper icons are also [dir=auto] Text on web (MaterialIcons,
- * material-community). Forcing Pyidaungsu with !important replaces their
- * face; .notdef tofu does not fall through the font stack, so icons break.
- * Exclude role=img + restore any node that still carries an icon face inline.
- */
-const WEB_CSS = `
-.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]),
+/** Myanmar + basic Latin only — icon PUA is outside this range. */
+const MYANMAR_UNICODE_RANGE =
+  'U+0000-00FF, U+200C-200D, U+1000-109F, U+A9E0-A9FF, U+AA60-AA7F';
+
+/** Match Expo / Paper icon Text nodes (inline font-family: material*). */
+const NOT_ICON =
+  ':not([data-qr-icon]):not([data-qr-num]):not([role="img"]):not([style*="material"])';
+
+function findFontFaceSrc(family: string): string | null {
+  if (typeof document === 'undefined') return null;
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(rules || [])) {
+      if (rule instanceof CSSFontFaceRule) {
+        const name = String(rule.style.fontFamily || '').replace(/["']/g, '');
+        if (name === family && rule.style.src) return rule.style.src;
+      }
+    }
+  }
+  return null;
+}
+
+function buildWebCss(): string {
+  const regularSrc =
+    findFontFaceSrc(MYANMAR_FONTS.regular) ||
+    `local('${MYANMAR_FONTS.regular}'), local('Pyidaungsu')`;
+  const boldSrc =
+    findFontFaceSrc(MYANMAR_FONTS.bold) ||
+    `local('${MYANMAR_FONTS.bold}'), local('Pyidaungsu Bold')`;
+
+  return `
+@font-face {
+  font-family: "QRShopMyanmar";
+  font-style: normal;
+  font-weight: 100 500;
+  src: ${regularSrc};
+  unicode-range: ${MYANMAR_UNICODE_RANGE};
+}
+@font-face {
+  font-family: "QRShopMyanmar";
+  font-style: normal;
+  font-weight: 600 900;
+  src: ${boldSrc};
+  unicode-range: ${MYANMAR_UNICODE_RANGE};
+}
+.lang-my [dir="auto"]${NOT_ICON},
 .lang-my input,
 .lang-my textarea {
-  font-family: ${MYANMAR_FONTS.regular}, "Pyidaungsu", MyanmarText, sans-serif !important;
+  font-family: "QRShopMyanmar", MyanmarText, sans-serif !important;
   line-height: 1.75 !important;
   overflow: visible !important;
   padding-top: 0.12em;
   padding-bottom: 0.2em;
 }
-.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]).font-bold,
-.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]).font-extrabold,
-.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]).font-semibold,
-.lang-my .font-bold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]),
-.lang-my .font-extrabold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]),
-.lang-my .font-semibold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]) {
-  font-family: ${MYANMAR_FONTS.bold}, "Pyidaungsu", MyanmarText, sans-serif !important;
+.lang-my [dir="auto"]${NOT_ICON}.font-bold,
+.lang-my [dir="auto"]${NOT_ICON}.font-extrabold,
+.lang-my [dir="auto"]${NOT_ICON}.font-semibold,
+.lang-my .font-bold[dir="auto"]${NOT_ICON},
+.lang-my .font-extrabold[dir="auto"]${NOT_ICON},
+.lang-my .font-semibold[dir="auto"]${NOT_ICON} {
+  font-family: "QRShopMyanmar", MyanmarText, sans-serif !important;
   font-weight: 700 !important;
 }
-.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]).font-medium,
-.lang-my .font-medium[dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]) {
-  font-family: ${MYANMAR_FONTS.medium}, "Pyidaungsu", MyanmarText, sans-serif !important;
+.lang-my [dir="auto"]${NOT_ICON}.font-medium,
+.lang-my .font-medium[dir="auto"]${NOT_ICON} {
+  font-family: "QRShopMyanmar", MyanmarText, sans-serif !important;
   font-weight: 500 !important;
 }
-.lang-my [role="img"][dir="auto"],
-.lang-my [data-qr-icon],
-.lang-my [dir="auto"][style*="material-community"],
-.lang-my [dir="auto"][style*="font-family: material"],
-.lang-my [dir="auto"][style*="font-family:material"],
-.lang-my [dir="auto"][style*="MaterialIcons"] {
-  font-family: material-community, material, MaterialIcons !important;
-  line-height: 1 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-}
 `;
+}
 
-/** Apply Pyidaungsu on web while App language is Myanmar. */
+/** Apply Pyidaungsu on web while App language is Myanmar — without blanking icons. */
 export function MyanmarTypography({ children }: { children: ReactNode }) {
   const { language } = useLanguage();
   const isMyanmar = language === 'my';
@@ -64,13 +95,14 @@ export function MyanmarTypography({ children }: { children: ReactNode }) {
 
     let el = document.getElementById(WEB_STYLE_ID) as HTMLStyleElement | null;
     if (isMyanmar) {
+      const css = buildWebCss();
       if (!el) {
         el = document.createElement('style');
         el.id = WEB_STYLE_ID;
-        el.textContent = WEB_CSS;
+        el.textContent = css;
         document.head.appendChild(el);
       } else {
-        el.textContent = WEB_CSS;
+        el.textContent = css;
       }
     } else if (el) {
       el.remove();
