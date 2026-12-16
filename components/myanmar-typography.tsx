@@ -7,33 +7,47 @@ import { useLanguage } from '@/contexts/language-context';
 const WEB_STYLE_ID = 'qrshop-app-myanmar-typography';
 
 /**
- * Keep `material` / MaterialIcons in the stack: Expo icons are also
- * [dir=auto] Text on web, and a Pyidaungsu-only !important face turns
- * them into □/? tofu. Per-glyph fallback restores icon PUA characters.
+ * Apply Pyidaungsu to copy only.
+ *
+ * Expo / Paper icons are also [dir=auto] Text on web (MaterialIcons,
+ * material-community). Forcing Pyidaungsu with !important replaces their
+ * face; .notdef tofu does not fall through the font stack, so icons break.
+ * Exclude role=img + restore any node that still carries an icon face inline.
  */
 const WEB_CSS = `
-.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]),
+.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]),
 .lang-my input,
 .lang-my textarea {
-  font-family: ${MYANMAR_FONTS.regular}, "Pyidaungsu", material, MaterialIcons, MyanmarText, sans-serif !important;
+  font-family: ${MYANMAR_FONTS.regular}, "Pyidaungsu", MyanmarText, sans-serif !important;
   line-height: 1.75 !important;
   overflow: visible !important;
   padding-top: 0.12em;
   padding-bottom: 0.2em;
 }
-.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]).font-bold,
-.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]).font-extrabold,
-.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]).font-semibold,
-.lang-my .font-bold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]),
-.lang-my .font-extrabold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]),
-.lang-my .font-semibold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]) {
-  font-family: ${MYANMAR_FONTS.bold}, "Pyidaungsu", material, MaterialIcons, MyanmarText, sans-serif !important;
+.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]).font-bold,
+.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]).font-extrabold,
+.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]).font-semibold,
+.lang-my .font-bold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]),
+.lang-my .font-extrabold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]),
+.lang-my .font-semibold[dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]) {
+  font-family: ${MYANMAR_FONTS.bold}, "Pyidaungsu", MyanmarText, sans-serif !important;
   font-weight: 700 !important;
 }
-.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]).font-medium,
-.lang-my .font-medium[dir="auto"]:not([data-qr-icon]):not([data-qr-num]) {
-  font-family: ${MYANMAR_FONTS.medium}, "Pyidaungsu", material, MaterialIcons, MyanmarText, sans-serif !important;
+.lang-my [dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]).font-medium,
+.lang-my .font-medium[dir="auto"]:not([data-qr-icon]):not([data-qr-num]):not([role="img"]) {
+  font-family: ${MYANMAR_FONTS.medium}, "Pyidaungsu", MyanmarText, sans-serif !important;
   font-weight: 500 !important;
+}
+.lang-my [role="img"][dir="auto"],
+.lang-my [data-qr-icon],
+.lang-my [dir="auto"][style*="material-community"],
+.lang-my [dir="auto"][style*="font-family: material"],
+.lang-my [dir="auto"][style*="font-family:material"],
+.lang-my [dir="auto"][style*="MaterialIcons"] {
+  font-family: material-community, material, MaterialIcons !important;
+  line-height: 1 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
 }
 `;
 
