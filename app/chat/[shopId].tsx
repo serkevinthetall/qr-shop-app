@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -14,8 +13,8 @@ import {
   Text,
   TextInput,
   View,
-  type KeyboardEvent,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LiquidSurface } from '@/components/liquid-surface';
@@ -24,6 +23,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { useChat } from '@/contexts/chat-context';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
+import { useChatKeyboardInset } from '@/hooks/use-chat-keyboard-inset';
 import { useResponsive } from '@/hooks/use-responsive';
 import { getUserFacingError } from '@/services/auth-error';
 import {
@@ -119,28 +119,8 @@ export default function ChatThreadScreen() {
   const [pickerQuery, setPickerQuery] = useState('');
   const [shopProducts, setShopProducts] = useState<Product[]>([]);
   const [pickerLoading, setPickerLoading] = useState(false);
-  /**
-   * iOS: pad by the real keyboard height (KeyboardAvoidingView over-pads and
-   * leaves a gray gap above the keys). Android: window already resizes
-   * (`softwareKeyboardLayoutMode: resize`) — do not add extra padding.
-   */
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const onShow = (e: KeyboardEvent) => {
-      const h = Math.max(0, Math.round(e.endCoordinates?.height ?? 0));
-      setKeyboardHeight(Platform.OS === 'ios' ? h : 0);
-    };
-    const onHide = () => setKeyboardHeight(0);
-    const showSub = Keyboard.addListener(showEvent, onShow);
-    const hideSub = Keyboard.addListener(hideEvent, onHide);
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
+  const closedFooterPad = Math.max(insets.bottom, 10);
+  const { containerStyle, footerStyle } = useChatKeyboardInset(closedFooterPad);
 
   useEffect(() => {
     if (!shopId) return;
@@ -259,16 +239,12 @@ export default function ChatThreadScreen() {
   const iconColor = liquid && !isDark ? '#111827' : colors.text;
   const canSend = Boolean(draft.trim() || attached) && !sending;
 
-  const keyboardOpen = keyboardHeight > 0;
-
   return (
-    <View
+    <Animated.View
       style={[
         styles.screen,
-        {
-          backgroundColor: colors.background,
-          paddingBottom: keyboardHeight,
-        },
+        { backgroundColor: colors.background },
+        containerStyle,
       ]}>
       <LiquidSurface
         style={[
@@ -469,15 +445,14 @@ export default function ChatThreadScreen() {
         </View>
       ) : null}
 
-      <View
+      <Animated.View
         style={[
           styles.composer,
           {
             borderTopColor: colors.border,
             backgroundColor: colors.surface,
-            // Home-indicator pad only when keyboard is closed (height already lifts us).
-            paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 10),
           },
+          footerStyle,
         ]}>
         <Pressable
           onPress={() => {
@@ -522,7 +497,7 @@ export default function ChatThreadScreen() {
             <MaterialIcons name="send" size={20} color={colors.onPrimary} />
           )}
         </Pressable>
-      </View>
+      </Animated.View>
 
       <Modal visible={pickerOpen} animationType="slide" transparent onRequestClose={() => setPickerOpen(false)}>
         <View style={styles.modalRoot}>
@@ -602,7 +577,7 @@ export default function ChatThreadScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+    </Animated.View>
   );
 }
 
