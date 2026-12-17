@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   FlatList,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -15,6 +14,7 @@ import {
   Text,
   TextInput,
   View,
+  type KeyboardEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -119,13 +119,23 @@ export default function ChatThreadScreen() {
   const [pickerQuery, setPickerQuery] = useState('');
   const [shopProducts, setShopProducts] = useState<Product[]>([]);
   const [pickerLoading, setPickerLoading] = useState(false);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  /**
+   * iOS: pad by the real keyboard height (KeyboardAvoidingView over-pads and
+   * leaves a gray gap above the keys). Android: window already resizes
+   * (`softwareKeyboardLayoutMode: resize`) — do not add extra padding.
+   */
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
-    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+    const onShow = (e: KeyboardEvent) => {
+      const h = Math.max(0, Math.round(e.endCoordinates?.height ?? 0));
+      setKeyboardHeight(Platform.OS === 'ios' ? h : 0);
+    };
+    const onHide = () => setKeyboardHeight(0);
+    const showSub = Keyboard.addListener(showEvent, onShow);
+    const hideSub = Keyboard.addListener(hideEvent, onHide);
     return () => {
       showSub.remove();
       hideSub.remove();
@@ -249,10 +259,17 @@ export default function ChatThreadScreen() {
   const iconColor = liquid && !isDark ? '#111827' : colors.text;
   const canSend = Boolean(draft.trim() || attached) && !sending;
 
+  const keyboardOpen = keyboardHeight > 0;
+
   return (
-    <KeyboardAvoidingView
-      style={[styles.screen, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View
+      style={[
+        styles.screen,
+        {
+          backgroundColor: colors.background,
+          paddingBottom: keyboardHeight,
+        },
+      ]}>
       <LiquidSurface
         style={[
           styles.headerBar,
@@ -458,8 +475,8 @@ export default function ChatThreadScreen() {
           {
             borderTopColor: colors.border,
             backgroundColor: colors.surface,
-            // Avoid home-indicator gap stacking on top of the keyboard.
-            paddingBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 10),
+            // Home-indicator pad only when keyboard is closed (height already lifts us).
+            paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 10),
           },
         ]}>
         <Pressable
@@ -585,7 +602,7 @@ export default function ChatThreadScreen() {
           </View>
         </View>
       </Modal>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

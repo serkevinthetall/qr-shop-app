@@ -249,10 +249,16 @@ function TabLayoutInner() {
   const inactiveTint = inactiveColor;
   const androidBottomPad = Math.max(insets.bottom, 8);
 
+  // Absolute so the scene is full-height. A reserved tab-bar slot left a blank
+  // strip under Account/Home while the pill already floats over content.
   const phoneTabBarStyle = floating
     ? {
+        position: 'absolute' as const,
+        left: 0,
+        right: 0,
+        bottom: 0,
         height: PILL_HEIGHT,
-        backgroundColor: isDark ? colors.tabBar : '#FFFFFF',
+        backgroundColor: 'transparent',
         borderTopWidth: 0,
         elevation: 0,
         shadowOpacity: 0,

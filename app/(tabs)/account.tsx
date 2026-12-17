@@ -18,7 +18,7 @@ import {
   View,
 } from 'react-native';
 import { Button, HelperText, SegmentedButtons, Switch, TextInput } from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabAppToast } from '@/components/app-toast';
 import { FacebookLogo, ViberLogo } from '@/components/brand-logos';
@@ -166,7 +166,9 @@ export default function AccountScreen() {
   const router = useRouter();
   const colors = useAppColors();
   const { theme, preference, followSystem, setFollowSystem, setPreference, isDark } = useThemeMode();
-  const { rs, horizontalPadding, contentMaxWidth, isWebsiteLayout } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const { rs, horizontalPadding, contentMaxWidth, isWebsiteLayout, showBottomNav } =
+    useResponsive();
   const { user, token, updateUser, signOut } = useAuth();
   const { t, fs, lh, language } = useLanguage();
   const { unreadCount } = useNotifications();
@@ -176,6 +178,15 @@ export default function AccountScreen() {
   const liquid = isLiquidUiEnabled();
   const cardBorder = liquid ? liquidGlassBorder(isDark) : colors.border;
   const nestedFill = liquid ? liquidGlassFill(isDark) : colors.inputBg;
+  // Android tab bar already reserves layout (+ system nav). Extra pad was scrollable blank.
+  // iOS floating pill overlays the scene — need pill clearance only.
+  const scrollBottomPad = isWebsiteLayout
+    ? 48
+    : Platform.OS === 'android'
+      ? 12
+      : showBottomNav
+        ? tabScreenBottomPadding() + Math.max(insets.bottom - 12, 0)
+        : tabScreenBottomPadding();
 
   const [accountSeed] = useState(readAccountSeed);
   const [membership, setMembership] = useState<Membership | null>(accountSeed.membership);
@@ -392,14 +403,37 @@ export default function AccountScreen() {
       style={[styles.screen, { backgroundColor: colors.background }]}
       edges={isWebsiteLayout ? [] : ['top']}>
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingHorizontal: horizontalPadding, maxWidth: contentMaxWidth, alignSelf: 'center', width: '100%' },
+          {
+            paddingBottom: scrollBottomPad,
+            // Android: never flex-grow the content to the viewport — that creates
+            // a tall empty region you can scroll into after the last card.
+            flexGrow: Platform.OS === 'android' ? 0 : undefined,
+          },
         ]}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
+        bounces={Platform.OS === 'ios'}
+        overScrollMode="never"
         {...tabBarScrollProps}
         refreshControl={
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
         }>
+        {/*
+          Keep maxWidth / alignSelf off contentContainerStyle — on Android Yoga
+          that combo often inflates scroll content height into blank space.
+        */}
+        <View
+          style={{
+            width: '100%',
+            maxWidth: contentMaxWidth,
+            alignSelf: 'center',
+            paddingHorizontal: horizontalPadding,
+          }}>
         {error ? (
           <InlineErrorBanner
             message={error}
@@ -956,6 +990,7 @@ export default function AccountScreen() {
             {t('account.signOut')}
           </Button>
         </LiquidSurface>
+        </View>
       </ScrollView>
 
       {SHOW_MEMBERSHIP_FEATURES ? (
@@ -1266,6 +1301,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+  scroll: {
+    flex: 1,
+  },
   centered: {
     flex: 1,
     alignItems: 'center',
@@ -1273,7 +1311,6 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingTop: 16,
-    paddingBottom: tabScreenBottomPadding(),
   },
   card: {
     borderWidth: 1,
