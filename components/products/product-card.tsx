@@ -29,6 +29,10 @@ import {
   productPromotionOf,
   type ProductPromotion,
 } from '@/lib/product-promotion';
+import {
+  containsMyanmarScript,
+  fontFamilyForContent,
+} from '@/constants/fonts';
 import type { Product } from '@/types/product';
 import {
   formatPrice,
@@ -53,9 +57,15 @@ import {
 const GRID_PRICE_PANEL_H = 52;
 const LIST_FOOTER_STRIP_H = 40;
 
-export function getNameBlockHeight(language: string, fontSize: number) {
+export function getNameBlockHeight(
+  language: string,
+  fontSize: number,
+  content?: string | null,
+) {
   // Grid card title is a single truncated line.
-  const lineMultiplier = language === 'my' ? 1.85 : 1.35;
+  const useMy =
+    language === 'my' || containsMyanmarScript(content);
+  const lineMultiplier = useMy ? 1.85 : 1.35;
   return Math.ceil(fontSize * lineMultiplier) + 2;
 }
 
@@ -345,8 +355,11 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
   const metaSize = fs(rs(10));
   const priceSize = rs(14);
   const badgeSize = fs(rs(9));
+  const nameFace = fontFamilyForContent(language, product.name, 'bold');
   const cardMinHeight =
-    width != null ? getProductCardMinHeight(width, rs, language, nameFontSize) : undefined;
+    width != null
+      ? getProductCardMinHeight(width, rs, language, nameFontSize)
+      : undefined;
   const liquid = isLiquidUiEnabled();
   const retail = retailKs(product);
   const wholesale = wholesaleKs(product);
@@ -491,7 +504,16 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
             disabled={!onPressCard}
             style={{ flex: 1, minWidth: 0 }}>
             <Text
-              style={[styles.name, { color: colors.text, fontSize: nameFontSize }]}
+              style={[
+                styles.name,
+                {
+                  color: colors.text,
+                  fontSize: nameFontSize,
+                  ...(nameFace
+                    ? { fontFamily: nameFace, fontWeight: 'normal' as const }
+                    : null),
+                },
+              ]}
               numberOfLines={1}
               ellipsizeMode="tail">
               {product.name}
@@ -640,7 +662,7 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
   const colors = useAppColors();
   const { isDark } = useThemeMode();
   const { rs } = useResponsive();
-  const { fs, t } = useLanguage();
+  const { fs, language, t } = useLanguage();
   const { isSaved, toggle } = useWishlist();
   const isFamily = (product.variantCount ?? 1) > 1;
   const saved = isSaved(product.id);
@@ -649,6 +671,7 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
   const metaSize = fs(rs(10));
   const priceSize = rs(14);
   const badgeSize = fs(rs(9));
+  const nameFace = fontFamilyForContent(language, product.name, 'bold');
   const retail = retailKs(product);
   const wholesale = wholesaleKs(product);
   const minQty = wholesaleMinQtyOf(product);
@@ -784,7 +807,16 @@ export function ProductListItem({ product, onCartFeedback, onPressCard }: Produc
             disabled={!onPressCard}
             style={styles.listNamePress}>
             <Text
-              style={[styles.listName, { color: colors.text, fontSize: fs(rs(14)) }]}
+              style={[
+                styles.listName,
+                {
+                  color: colors.text,
+                  fontSize: fs(rs(14)),
+                  ...(nameFace
+                    ? { fontFamily: nameFace, fontWeight: 'normal' as const }
+                    : null),
+                },
+              ]}
               numberOfLines={1}
               ellipsizeMode="tail">
               {product.name}
@@ -920,8 +952,9 @@ export function CartLineItem({
 }: CartLineItemProps) {
   const colors = useAppColors();
   const { rs } = useResponsive();
-  const { fs, lh, t } = useLanguage();
+  const { fs, lh, language, t } = useLanguage();
   const imageUri = getProductImageUri(product);
+  const nameFace = fontFamilyForContent(language, product.name, 'bold');
   const opacity = useRef(new Animated.Value(1)).current;
   const lineTotal = lineTotalForQty(product, quantity);
   const channelLabel = priceChannelLabel(product, t, quantity);
@@ -976,7 +1009,17 @@ export function CartLineItem({
         <View style={styles.cartContent}>
           <View style={styles.cartTopRow}>
             <Text
-              style={[styles.cartName, { color: colors.text, fontSize: fs(rs(16)), lineHeight: lh(16) }]}
+              style={[
+                styles.cartName,
+                {
+                  color: colors.text,
+                  fontSize: fs(rs(16)),
+                  lineHeight: lh(16),
+                  ...(nameFace
+                    ? { fontFamily: nameFace, fontWeight: 'normal' as const }
+                    : null),
+                },
+              ]}
               numberOfLines={2}>
               {product.name}
             </Text>
@@ -1041,7 +1084,17 @@ export function CartLineItem({
           </View>
           <View style={styles.cartContent}>
             <Text
-              style={[styles.cartName, { color: colors.text, fontSize: fs(rs(16)), lineHeight: lh(16) }]}
+              style={[
+                styles.cartName,
+                {
+                  color: colors.text,
+                  fontSize: fs(rs(16)),
+                  lineHeight: lh(16),
+                  ...(nameFace
+                    ? { fontFamily: nameFace, fontWeight: 'normal' as const }
+                    : null),
+                },
+              ]}
               numberOfLines={2}>
               {product.name}
             </Text>

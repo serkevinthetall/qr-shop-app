@@ -12,12 +12,13 @@ import { Analytics } from '@vercel/analytics/react';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider, type MD3Theme } from 'react-native-paper';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
 import { getAppColors } from '@/constants/app-colors';
 import { MyanmarTypography } from '@/components/myanmar-typography';
-import { MYANMAR_FONTS } from '@/constants/fonts';
+import { MYANMAR_FONTS, myanmarFontsReady } from '@/constants/fonts';
 import { hydratePreferredApiBase } from '@/constants/api';
 import { AndroidSystemNavScrim } from '@/components/android-system-nav-scrim';
 import { NotificationBootstrap } from '@/components/notification-bootstrap';
@@ -74,6 +75,8 @@ function withBurmeseFonts(theme: MD3Theme): MD3Theme {
   // Apply Myanmar fontFamily only. Do NOT set a theme lineHeight — Paper
   // Snackbar / labels use body fonts, and a tight lineHeight clips Burmese
   // glyphs. TextInput caret sizing stays in `contentStyle` constants instead.
+  if (!myanmarFontsReady()) return theme;
+
   const fonts = Object.fromEntries(
     Object.entries(theme.fonts).map(([variant, config]) => {
       if (config && typeof config === 'object' && 'fontSize' in config) {
@@ -180,39 +183,49 @@ export default function RootLayout() {
     }
   }, [fontsLoaded, fontError]);
 
+  useEffect(() => {
+    if (!fontError) return;
+    console.warn(
+      '[fonts] Pyidaungsu failed to load — Myanmar will use system face until fixed:',
+      fontError.message || fontError,
+    );
+  }, [fontError]);
+
   if (!fontsLoaded && !fontError) {
     return null;
   }
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <LanguageProvider>
-          <NetworkProvider>
-            <AppStatusProvider>
-              <AuthProvider>
-                <NotificationProvider>
-                  <ChatProvider>
-                    <CartProvider>
-                      <WishlistProvider>
-                        <ProductQuickViewProvider>
-                          <WebNavProvider>
-                            <NotificationBootstrap />
-                            <MyanmarTypography>
-                              <RootNavigator />
-                            </MyanmarTypography>
-                            <WebNavDrawer />
-                          </WebNavProvider>
-                        </ProductQuickViewProvider>
-                      </WishlistProvider>
-                    </CartProvider>
-                  </ChatProvider>
-                </NotificationProvider>
-              </AuthProvider>
-            </AppStatusProvider>
-          </NetworkProvider>
-        </LanguageProvider>
-      </ThemeProvider>
+      <KeyboardProvider preload={false}>
+        <ThemeProvider>
+          <LanguageProvider>
+            <NetworkProvider>
+              <AppStatusProvider>
+                <AuthProvider>
+                  <NotificationProvider>
+                    <ChatProvider>
+                      <CartProvider>
+                        <WishlistProvider>
+                          <ProductQuickViewProvider>
+                            <WebNavProvider>
+                              <NotificationBootstrap />
+                              <MyanmarTypography>
+                                <RootNavigator />
+                              </MyanmarTypography>
+                              <WebNavDrawer />
+                            </WebNavProvider>
+                          </ProductQuickViewProvider>
+                        </WishlistProvider>
+                      </CartProvider>
+                    </ChatProvider>
+                  </NotificationProvider>
+                </AuthProvider>
+              </AppStatusProvider>
+            </NetworkProvider>
+          </LanguageProvider>
+        </ThemeProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

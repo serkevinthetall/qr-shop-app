@@ -1,25 +1,53 @@
-import { Platform } from 'react-native';
-import {
-  useAnimatedKeyboard,
-  useAnimatedStyle,
-} from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import { Keyboard, Platform, type ViewStyle } from 'react-native';
 
 /**
- * Chat keyboard inset — iOS tracks height on the UI thread (no React re-render).
- * Android uses window resize; web has no soft keyboard pad.
+ * Lift the chat composer above the soft keyboard.
+ *
+ * Expo Android is edge-to-edge — the window does not resize for the keyboard,
+ * so `softwareKeyboardLayoutMode: resize` alone leaves the input covered.
+ * Do not use Reanimated `useAnimatedKeyboard` (deprecated; disables Android
+ * insets and often reports height 0).
+ *
+ * Offset is applied on the composer (`marginBottom`), not the screen root,
+ * so nested flex / tab layouts cannot leave the input under Gboard.
+ *
+ * Web: no soft-keyboard pad.
  */
-export function useChatKeyboardInset(closedFooterPad: number) {
-  const keyboard = useAnimatedKeyboard();
-  const padIos = Platform.OS === 'ios';
+export function useChatKeyboardInset(closedFooterPad: number): {
+  containerStyle: ViewStyle;
+  footerStyle: ViewStyle;
+} {
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-  const containerStyle = useAnimatedStyle(() => ({
-    paddingBottom: padIos ? keyboard.height.value : 0,
-  }));
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
 
-  const footerStyle = useAnimatedStyle(() => {
-    const open = padIos && keyboard.height.value > 1;
-    return { paddingBottom: open ? 8 : closedFooterPad };
-  });
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
-  return { containerStyle, footerStyle };
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(Math.max(0, event.endCoordinates?.height ?? 0));
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const open = keyboardHeight > 1;
+  const lift = Platform.OS === 'web' ? 0 : keyboardHeight;
+
+  return {
+    /** Kept for call-site compatibility — lift lives on the composer. */
+    containerStyle: {},
+    footerStyle: {
+      marginBottom: lift,
+      paddingBottom: open ? 8 : closedFooterPad,
+    },
+  };
 }

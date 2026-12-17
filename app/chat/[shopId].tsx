@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LiquidSurface } from '@/components/liquid-surface';
@@ -23,7 +23,6 @@ import { useAuth } from '@/contexts/auth-context';
 import { useChat } from '@/contexts/chat-context';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
-import { useChatKeyboardInset } from '@/hooks/use-chat-keyboard-inset';
 import { useResponsive } from '@/hooks/use-responsive';
 import { getUserFacingError } from '@/services/auth-error';
 import {
@@ -119,8 +118,7 @@ export default function ChatThreadScreen() {
   const [pickerQuery, setPickerQuery] = useState('');
   const [shopProducts, setShopProducts] = useState<Product[]>([]);
   const [pickerLoading, setPickerLoading] = useState(false);
-  const closedFooterPad = Math.max(insets.bottom, 10);
-  const { containerStyle, footerStyle } = useChatKeyboardInset(closedFooterPad);
+  const footerPad = Math.max(insets.bottom, 10);
 
   useEffect(() => {
     if (!shopId) return;
@@ -240,12 +238,7 @@ export default function ChatThreadScreen() {
   const canSend = Boolean(draft.trim() || attached) && !sending;
 
   return (
-    <Animated.View
-      style={[
-        styles.screen,
-        { backgroundColor: colors.background },
-        containerStyle,
-      ]}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <LiquidSurface
         style={[
           styles.headerBar,
@@ -291,6 +284,11 @@ export default function ChatThreadScreen() {
         </Pressable>
       </LiquidSurface>
 
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior="padding"
+        enabled={Platform.OS !== 'web'}
+        automaticOffset>
       {loading && messages.length === 0 ? (
         <View style={styles.centered}>
           <ActivityIndicator color={colors.primary} />
@@ -445,14 +443,14 @@ export default function ChatThreadScreen() {
         </View>
       ) : null}
 
-      <Animated.View
+      <View
         style={[
           styles.composer,
           {
             borderTopColor: colors.border,
             backgroundColor: colors.surface,
+            paddingBottom: footerPad,
           },
-          footerStyle,
         ]}>
         <Pressable
           onPress={() => {
@@ -497,7 +495,8 @@ export default function ChatThreadScreen() {
             <MaterialIcons name="send" size={20} color={colors.onPrimary} />
           )}
         </Pressable>
-      </Animated.View>
+      </View>
+      </KeyboardAvoidingView>
 
       <Modal visible={pickerOpen} animationType="slide" transparent onRequestClose={() => setPickerOpen(false)}>
         <View style={styles.modalRoot}>
@@ -577,7 +576,7 @@ export default function ChatThreadScreen() {
           </View>
         </View>
       </Modal>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -671,7 +670,7 @@ const styles = StyleSheet.create({
   attachThumb: { width: 40, height: 40, borderRadius: 8 },
   composer: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     gap: 8,
     paddingHorizontal: 12,
     paddingTop: 10,
@@ -680,7 +679,6 @@ const styles = StyleSheet.create({
   attachBtn: {
     width: 40,
     height: 40,
-    marginBottom: 2,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
