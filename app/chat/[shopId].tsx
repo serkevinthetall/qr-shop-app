@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -118,6 +119,18 @@ export default function ChatThreadScreen() {
   const [pickerQuery, setPickerQuery] = useState('');
   const [shopProducts, setShopProducts] = useState<Product[]>([]);
   const [pickerLoading, setPickerLoading] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!shopId) return;
@@ -445,7 +458,8 @@ export default function ChatThreadScreen() {
           {
             borderTopColor: colors.border,
             backgroundColor: colors.surface,
-            paddingBottom: Math.max(insets.bottom, 10),
+            // Avoid home-indicator gap stacking on top of the keyboard.
+            paddingBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 10),
           },
         ]}>
         <Pressable
