@@ -1,7 +1,3 @@
-import {
-  isGlassEffectAPIAvailable,
-  isLiquidGlassAvailable,
-} from 'expo-glass-effect';
 import { Platform } from 'react-native';
 
 import { isWebsiteLayoutNow } from '@/hooks/use-responsive';
@@ -14,7 +10,7 @@ export const ANDROID_TAB_BAR_CONTENT_HEIGHT = 58;
 
 /**
  * Liquid UI — iOS 26+ only when native glass APIs exist.
- * Android and older iPhones stay solid / flat.
+ * Soft-require so Expo Go / older builds without glass native code still boot.
  */
 export function isLiquidUiEnabled(): boolean {
   if (Platform.OS !== 'ios') {
@@ -22,7 +18,14 @@ export function isLiquidUiEnabled(): boolean {
   }
 
   try {
-    return isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const glass = require('expo-glass-effect') as {
+      isLiquidGlassAvailable?: () => boolean;
+      isGlassEffectAPIAvailable?: () => boolean;
+    };
+    return Boolean(
+      glass.isLiquidGlassAvailable?.() && glass.isGlassEffectAPIAvailable?.(),
+    );
   } catch {
     return false;
   }

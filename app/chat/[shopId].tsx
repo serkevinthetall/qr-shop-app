@@ -14,10 +14,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LiquidSurface } from '@/components/liquid-surface';
+import { SafeKeyboardAvoidingView } from '@/components/safe-keyboard-avoiding-view';
 import { inputCaretProps } from '@/constants/text-input';
 import { useAuth } from '@/contexts/auth-context';
 import { useChat } from '@/contexts/chat-context';
@@ -284,7 +284,7 @@ export default function ChatThreadScreen() {
         </Pressable>
       </LiquidSurface>
 
-      <KeyboardAvoidingView
+      <SafeKeyboardAvoidingView
         style={{ flex: 1 }}
         behavior="padding"
         enabled={Platform.OS !== 'web'}
@@ -496,7 +496,7 @@ export default function ChatThreadScreen() {
           )}
         </Pressable>
       </View>
-      </KeyboardAvoidingView>
+      </SafeKeyboardAvoidingView>
 
       <Modal visible={pickerOpen} animationType="slide" transparent onRequestClose={() => setPickerOpen(false)}>
         <View style={styles.modalRoot}>

@@ -1,5 +1,4 @@
-import { GlassView } from 'expo-glass-effect';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useThemeMode } from '@/contexts/theme-context';
@@ -8,6 +7,16 @@ import {
   liquidGlassColorScheme,
   liquidGlassTint,
 } from '@/utils/liquid-ui';
+
+type GlassViewProps = {
+  children?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  pointerEvents?: 'none' | 'auto' | 'box-none' | 'box-only';
+  glassEffectStyle?: 'clear' | 'regular';
+  tintColor?: string;
+  colorScheme?: 'light' | 'dark';
+  isInteractive?: boolean;
+};
 
 type LiquidSurfaceProps = {
   children: ReactNode;
@@ -44,9 +53,21 @@ function resolveCornerRadius(
   return typeof radius === 'number' ? radius : undefined;
 }
 
+function tryLoadGlassView(): ComponentType<GlassViewProps> | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('expo-glass-effect') as {
+      GlassView?: ComponentType<GlassViewProps>;
+    };
+    return mod.GlassView ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Real Liquid Glass (UIGlassEffect) for iOS 26+ chrome — headers, cards, sheets.
- * The floating tab bar is separate (locked BlurView).
+ * Soft-loads GlassView so Expo Go / older builds without native glass still boot.
  * Android / older iOS render a normal View.
  */
 export function LiquidSurface({
@@ -60,9 +81,12 @@ export function LiquidSurface({
   cornerRadius,
 }: LiquidSurfaceProps) {
   const { isDark } = useThemeMode();
+  const GlassView = tryLoadGlassView();
 
-  if (!isLiquidUiEnabled()) {
-    return <View style={[style, backgroundColor ? { backgroundColor } : null]}>{children}</View>;
+  if (!isLiquidUiEnabled() || !GlassView) {
+    return (
+      <View style={[style, backgroundColor ? { backgroundColor } : null]}>{children}</View>
+    );
   }
 
   const glassKey = remountKey != null ? `glass-${remountKey}` : undefined;

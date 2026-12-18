@@ -12,10 +12,10 @@ import { Analytics } from '@vercel/analytics/react';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider, type MD3Theme } from 'react-native-paper';
-import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
+import { AppKeyboardProvider } from '@/components/app-keyboard-provider';
 import { getAppColors } from '@/constants/app-colors';
 import { MyanmarTypography } from '@/components/myanmar-typography';
 import { MYANMAR_FONTS, myanmarFontsReady } from '@/constants/fonts';
@@ -203,7 +203,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <KeyboardProvider preload={false}>
+      <AppKeyboardProvider>
         <ThemeProvider>
           <LanguageProvider>
             <NetworkProvider>
@@ -231,7 +231,7 @@ export default function RootLayout() {
             </NetworkProvider>
           </LanguageProvider>
         </ThemeProvider>
-      </KeyboardProvider>
+      </AppKeyboardProvider>
     </SafeAreaProvider>
   );
 }
