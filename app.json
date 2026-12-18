@@ -2,7 +2,7 @@
   "expo": {
     "name": "QR Shop",
     "slug": "qr-shop-app",
-    "version": "1.4.11",
+    "version": "1.4.12",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "qrapp",
@@ -25,11 +25,11 @@
         ],
         "NSPhotoLibraryUsageDescription": "Allow QR App to access your photos to upload payment screenshots."
       },
-      "buildNumber": "39"
+      "buildNumber": "40"
     },
     "android": {
       "package": "com.qrshop.myanmar",
-      "versionCode": 39,
+      "versionCode": 40,
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.qrshop.myanmar",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
