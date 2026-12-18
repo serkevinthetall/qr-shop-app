@@ -181,12 +181,13 @@ function LiquidTabBarBackground() {
   );
 }
 
-/** Floating frosted pill — liquid iOS only. */
+/** Floating solid pill — iOS (+ web phone). */
 function LiquidFloatingTabBar(props: BottomTabBarProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const translateY = useLiquidTabBarTranslateY();
   const pillWidth = Math.round(width * PILL_WIDTH_RATIO);
+  const dockPad = Math.max(insets.bottom, 12);
 
   const { isDark } = useThemeMode();
   const colors = useAppColors();
@@ -195,15 +196,23 @@ function LiquidFloatingTabBar(props: BottomTabBarProps) {
   return (
     <Animated.View
       pointerEvents="box-none"
-      style={[styles.barDock, translateY ? { transform: [{ translateY }] } : null]}>
+      style={[
+        styles.barDock,
+        {
+          height: PILL_HEIGHT + dockPad,
+          paddingBottom: dockPad,
+          zIndex: 100,
+          elevation: 100,
+        },
+        translateY ? { transform: [{ translateY }] } : null,
+      ]}>
       <View
         style={[
           styles.barShell,
           {
             width: pillWidth,
-            marginBottom: Math.max(insets.bottom, 12),
+            height: PILL_HEIGHT,
             backgroundColor: pillBg,
-            opacity: 1,
           },
         ]}>
         <BottomTabBar
@@ -211,8 +220,14 @@ function LiquidFloatingTabBar(props: BottomTabBarProps) {
           insets={{ ...props.insets, bottom: 0 }}
           style={{
             width: pillWidth,
+            height: PILL_HEIGHT,
             alignSelf: 'center',
             backgroundColor: pillBg,
+            borderTopWidth: 0,
+            elevation: 0,
+            // Stay in normal flow inside barShell — absolute + overflow:hidden
+            // collapsed the pill to 0 height (invisible in Expo Go / iOS).
+            position: 'relative',
           }}
         />
       </View>
@@ -249,14 +264,10 @@ function TabLayoutInner() {
   const inactiveTint = inactiveColor;
   const androidBottomPad = Math.max(insets.bottom, 8);
 
-  // Absolute so the scene is full-height. A reserved tab-bar slot left a blank
-  // strip under Account/Home while the pill already floats over content.
+  // Floating custom tabBar docks itself; keep style non-absolute so BottomTabBar
+  // lays out inside the pill (absolute here made Expo Go / iOS show nothing).
   const phoneTabBarStyle = floating
     ? {
-        position: 'absolute' as const,
-        left: 0,
-        right: 0,
-        bottom: 0,
         height: PILL_HEIGHT,
         backgroundColor: 'transparent',
         borderTopWidth: 0,
@@ -265,6 +276,7 @@ function TabLayoutInner() {
         paddingTop: 4,
         paddingBottom: 4,
         paddingHorizontal: 8,
+        position: 'relative' as const,
       }
     : isAndroid
       ? {
@@ -429,6 +441,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     alignItems: 'center',
+    // Full-bleed hit area above home indicator; scenes stay full-bleed under it.
+    width: '100%',
   },
   barShell: {
     borderRadius: 999,

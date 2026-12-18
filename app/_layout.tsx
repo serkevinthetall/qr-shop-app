@@ -38,6 +38,7 @@ import { WebNavProvider } from '@/contexts/web-nav-context';
 import { ProductQuickViewProvider } from '@/contexts/product-quick-view-context';
 import { WishlistProvider } from '@/contexts/wishlist-context';
 import { initAppAnalytics, trackAppOpen } from '@/services/analytics';
+import { ensurePhotoLibraryPermissionAtLaunch } from '@/services/photo-library-permission';
 import { initSslPinning } from '@/services/ssl-pinning';
 
 // Map the central app palette onto the React Native Paper theme so Paper
@@ -180,6 +181,11 @@ export default function RootLayout() {
       initAppAnalytics()
         .then(trackAppOpen)
         .catch(() => {});
+      // After splash — photo access for KPay slip upload (not mid-checkout).
+      const t = setTimeout(() => {
+        void ensurePhotoLibraryPermissionAtLaunch();
+      }, 600);
+      return () => clearTimeout(t);
     }
   }, [fontsLoaded, fontError]);
 
