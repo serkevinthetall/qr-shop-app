@@ -108,6 +108,7 @@ function mapAppProduct(row: MallRow): Product {
     attributes:
       attributes && Object.keys(attributes).length > 0 ? attributes : undefined,
     name,
+    barcode: row.barcode ? String(row.barcode).trim() || undefined : undefined,
     list_price: listPrice,
     priceB2cKs,
     priceB2bKs,
@@ -121,6 +122,14 @@ function mapAppProduct(row: MallRow): Product {
     public_categ_ids: categoryId ? [categoryId] : [],
     tags: [],
     image_url: imageUrl || false,
+    image_urls: Array.isArray(row.imageUrls)
+      ? row.imageUrls
+          .map((u) => resolvePlatformMediaUrl(getApiBaseUrl(), String(u || '')))
+          .filter(Boolean)
+      : undefined,
+    video_url: row.videoUrl
+      ? resolvePlatformMediaUrl(getApiBaseUrl(), String(row.videoUrl))
+      : '',
     write_date: row.updatedAt ? String(row.updatedAt) : false,
     ribbon: badge
       ? {
@@ -218,12 +227,18 @@ export async function fetchVariantSiblings(
   const shopId = String(product.shopId || '').trim();
   if (!tid) return [product];
   try {
-    const rows = await fetchAppCatalogRowsRaw({
+    let rows = await fetchAppCatalogRowsRaw({
       limit: 100,
       page: 1,
       shopId: shopId || undefined,
       token,
     });
+    if (!rows.length && shopId) {
+      const site = await fetchShopProductRows(shopId);
+      rows = site.rows.map((row) =>
+        mapAppProduct(mapShopProductRow(row, shopId, site.shopName)),
+      );
+    }
     const siblings = rows.filter(
       (p) =>
         String(p.templateId || '').trim() === tid &&
@@ -434,6 +449,65 @@ export async function fetchShopStorefront(
   return { shop: shop.name ? shop : { ...emptyShop(), ...shop }, products: appProducts };
 }
 
+async function fetchShopProductRows(shopId: string): Promise<{
+  shopName: string;
+  rows: MallRow[];
+}> {
+  const id = String(shopId || '').trim();
+  if (!id) return { shopName: '', rows: [] };
+  const { response, data } = await apiRequest<unknown>(
+    `/api/shops/${encodeURIComponent(id)}/products`,
+  ).catch(() => ({ response: { ok: false } as Response, data: null }));
+  if (!response.ok) return { shopName: '', rows: [] };
+  const payload = unwrapPlatformData<ShopProductsPayload>(data);
+  return {
+    shopName: String(payload?.shop?.name || ''),
+    rows: Array.isArray(payload?.products) ? payload!.products! : [],
+  };
+}
+
+function mapShopProductRow(row: MallRow, shopId: string, shopName: string, mallId?: string): MallRow {
+  const productId = String(row.productId || row.id || '').trim();
+  const id =
+    mallId && mallId.includes('__')
+      ? mallId
+      : productId.includes('__')
+        ? productId
+        : `${shopId}__${productId}`;
+  return {
+    ...row,
+    id,
+    productId: productId.includes('__') ? productId.slice(productId.indexOf('__') + 2) : productId,
+    shopId,
+    shopName: shopName || row.shopName || row.brand,
+    brand: shopName || row.brand,
+    priceKs: row.priceB2cKs ?? row.priceKs,
+  };
+}
+
+async function fetchShopProductFallback(
+  mallId: string,
+  shopOnly: string,
+): Promise<MallRow | null> {
+  const sep = mallId.indexOf('__');
+  const shopId = shopOnly || (sep > 0 ? mallId.slice(0, sep) : '');
+  const productId = sep > 0 ? mallId.slice(sep + 2) : mallId;
+  if (!shopId || !productId) return null;
+  const { shopName, rows } = await fetchShopProductRows(shopId);
+  const row = rows.find((item) => {
+    const id = String(item.id || '');
+    const pid = String(item.productId || '');
+    return id === mallId || id === productId || pid === productId;
+  });
+  if (!row) return null;
+  return mapShopProductRow(
+    row,
+    shopId,
+    shopName || String(row.shopName || row.brand || ''),
+    mallId.includes('__') ? mallId : `${shopId}__${productId}`,
+  );
+}
+
 export async function fetchProductById(
   id: string | number,
   token?: string | null,
@@ -448,13 +522,16 @@ export async function fetchProductById(
     { token: token || undefined },
   );
   throwIfUnauthorized(response);
-  if (!response.ok) {
-    throw new Error(platformErrorMessage(data, getApiFallbackMessage('loadProduct')));
-  }
-
-  const payload = unwrapPlatformData<MallRow>(data);
+  let payload = response.ok ? unwrapPlatformData<MallRow>(data) : null;
   if (!payload) {
-    return { product: null as Product | null, similarProducts: [] as Product[] };
+    const fromShop = await fetchShopProductFallback(mallId, shopOnly);
+    if (fromShop) {
+      payload = fromShop;
+    } else if (!response.ok) {
+      throw new Error(platformErrorMessage(data, getApiFallbackMessage('loadProduct')));
+    } else {
+      return { product: null as Product | null, similarProducts: [] as Product[] };
+    }
   }
 
   const product = mapAppProduct(payload);

@@ -173,8 +173,18 @@ export default function ProductsScreen() {
           }
         }
 
-        if (normalizedQuery && !product.name.toLowerCase().includes(normalizedQuery)) {
-          return false;
+        if (normalizedQuery) {
+          const nameHit = product.name.toLowerCase().includes(normalizedQuery);
+          const codes = [product.barcode, ...(product.barcodes || [])]
+            .map((c) => String(c || '').trim().toLowerCase())
+            .filter(Boolean);
+          const compactQuery = normalizedQuery.replace(/\s+/g, '');
+          const barcodeHit = codes.some(
+            (code) =>
+              code.includes(normalizedQuery) ||
+              (compactQuery && code.replace(/\s+/g, '').includes(compactQuery)),
+          );
+          if (!nameHit && !barcodeHit) return false;
         }
 
         return true;

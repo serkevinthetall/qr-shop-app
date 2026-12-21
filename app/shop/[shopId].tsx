@@ -126,7 +126,16 @@ export default function ShopCatalogScreen() {
         if (getCategoryId(p.categ_id) !== categoryId) return false;
       }
       if (!q) return true;
-      return p.name.toLowerCase().includes(q);
+      if (p.name.toLowerCase().includes(q)) return true;
+      const codes = [p.barcode, ...(p.barcodes || [])]
+        .map((c) => String(c || '').trim().toLowerCase())
+        .filter(Boolean);
+      const compactQuery = q.replace(/\s+/g, '');
+      return codes.some(
+        (code) =>
+          code.includes(q) ||
+          (compactQuery && code.replace(/\s+/g, '').includes(compactQuery)),
+      );
     });
   }, [allProducts, searchQuery, categoryId]);
 

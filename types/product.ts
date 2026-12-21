@@ -39,6 +39,10 @@ export type Product = {
   /** Color / size / … — wishlist + picker use SKU-level attrs. */
   attributes?: Record<string, string>;
   name: string;
+  /** Merchant SKU barcode — search matches this as well as name. */
+  barcode?: string;
+  /** Sibling barcodes when the grid collapses a variant family. */
+  barcodes?: string[];
   list_price: number;
   /** Retail unit when API also exposes wholesale for this viewer. */
   priceB2cKs?: number | null;
@@ -62,6 +66,8 @@ export type Product = {
   /** Unused on Platform — kept for older UI helpers. */
   tags?: string[];
   image_url?: string | false;
+  image_urls?: string[];
+  video_url?: string;
   image_1920?: string | false;
   write_date?: string | false;
   ribbon?: ProductRibbon | null;

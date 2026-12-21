@@ -177,7 +177,18 @@ export default function ChatThreadScreen() {
   const filteredProducts = useMemo(() => {
     const q = pickerQuery.trim().toLowerCase();
     if (!q) return shopProducts;
-    return shopProducts.filter((p) => p.name.toLowerCase().includes(q));
+    return shopProducts.filter((p) => {
+      if (p.name.toLowerCase().includes(q)) return true;
+      const codes = [p.barcode, ...(p.barcodes || [])]
+        .map((c) => String(c || '').trim().toLowerCase())
+        .filter(Boolean);
+      const compactQuery = q.replace(/\s+/g, '');
+      return codes.some(
+        (code) =>
+          code.includes(q) ||
+          (compactQuery && code.replace(/\s+/g, '').includes(compactQuery)),
+      );
+    });
   }, [shopProducts, pickerQuery]);
 
   const clearAttach = () => {

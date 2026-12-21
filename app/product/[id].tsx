@@ -5,7 +5,6 @@ import { Button } from 'react-native-paper';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Image } from 'expo-image';
 
 import { AppToast } from '@/components/app-toast';
 import { InlineErrorBanner } from '@/components/inline-error-banner';
@@ -16,7 +15,7 @@ import { ProductDetailSkeleton, SimilarProductsSkeleton } from '@/components/pro
 import { QuantityStepper } from '@/components/quantity-stepper';
 import { useCart } from '@/contexts/cart-context';
 import { useAuth } from '@/contexts/auth-context';
-import { ProductRibbonBadge } from '@/components/products/product-ribbon';
+import { ProductMediaGallery } from '@/components/products/product-media-gallery';
 import { useLanguage } from '@/contexts/language-context';
 import { useProductQuickView } from '@/contexts/product-quick-view-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
@@ -176,7 +175,10 @@ export default function ProductDetailScreen() {
 
       try {
         // Phase 1: product only (skip similar) so the screen can open quickly.
-        const fast = await fetchProductById(productId, token, { similarLimit: 0 });
+        const fast = await fetchProductById(productId, token, {
+          similarLimit: 0,
+          shopId: similarShopId || undefined,
+        });
 
         if (generation !== requestGenerationRef.current) {
           return;
@@ -434,13 +436,7 @@ export default function ProductDetailScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag">
           <View style={[styles.imageWrap, { backgroundColor: colors.inputBg }]}>
-            <Image
-              source={{ uri: getProductImageUri(sku) }}
-              style={styles.image}
-              contentFit="cover"
-              transition={200}
-            />
-            {sku.ribbon ? <ProductRibbonBadge ribbon={sku.ribbon} /> : null}
+            <ProductMediaGallery sku={sku} siblings={siblings} />
           </View>
 
           <Text style={[styles.title, { color: colors.text, fontSize: fs(22), lineHeight: lh(22) }]}>

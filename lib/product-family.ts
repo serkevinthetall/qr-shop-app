@@ -131,10 +131,19 @@ export function collapseVariantsForGrid(products: Product[]): Product[] {
     const anyUnknown = members.some((m) => m.stock == null);
     const familyImage = pickFamilyImageUrl(members);
     const image_url = familyImage || rep.image_url;
+    const barcodes = Array.from(
+      new Set(
+        members
+          .map((m) => String(m.barcode || '').trim())
+          .filter(Boolean),
+      ),
+    );
 
     return withRibbon(
       {
         ...rep,
+        barcode: String(rep.barcode || barcodes[0] || '').trim() || undefined,
+        barcodes: barcodes.length ? barcodes : undefined,
         image_url,
         priceB2bKs: donorWs ?? rep.priceB2bKs,
         wholesaleMinQty: donorMin ?? rep.wholesaleMinQty,
