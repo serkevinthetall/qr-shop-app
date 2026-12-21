@@ -1,3 +1,4 @@
+import { sortFamilyMembersOriginalFirst } from '@/lib/product-family';
 import type { Product } from '@/types/product';
 
 function isBuyerVisibleStock(p: Product): boolean {
@@ -19,8 +20,8 @@ export function getVariantSiblings(product: Product, all: Product[]): Product[] 
       (isBuyerVisibleStock(p) || p.id === product.id),
   );
   const buyable = siblings.filter(isBuyerVisibleStock);
-  if (buyable.length > 0) return buyable;
-  return siblings.length ? siblings : [product];
+  const pool = buyable.length > 0 ? buyable : siblings.length ? siblings : [product];
+  return sortFamilyMembersOriginalFirst(pool);
 }
 
 function isPlaceholderOption(v: string): boolean {

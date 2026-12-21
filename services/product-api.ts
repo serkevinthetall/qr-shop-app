@@ -8,7 +8,10 @@ import {
   unwrapPlatformData,
 } from '@/services/platform-envelope';
 import { parseProductFoodInfo } from '@/lib/product-food-info';
-import { collapseVariantsForGrid } from '@/lib/product-family';
+import {
+  collapseVariantsForGrid,
+  sortFamilyMembersOriginalFirst,
+} from '@/lib/product-family';
 import {
   normalizePromotion,
   promotionBadge,
@@ -105,6 +108,7 @@ function mapAppProduct(row: MallRow): Product {
     shopId: shopId || undefined,
     shopName: shopName || undefined,
     templateId,
+    createdAt: row.createdAt ? String(row.createdAt) : undefined,
     attributes:
       attributes && Object.keys(attributes).length > 0 ? attributes : undefined,
     name,
@@ -252,9 +256,9 @@ export async function fetchVariantSiblings(
     );
     const pool = buyable.length > 0 ? buyable : siblings;
     if (!pool.some((p) => p.id === product.id) && buyable.length === 0) {
-      return [product, ...pool];
+      return sortFamilyMembersOriginalFirst([product, ...pool]);
     }
-    return pool.length ? pool : [product];
+    return pool.length ? sortFamilyMembersOriginalFirst(pool) : [product];
   } catch {
     return [product];
   }

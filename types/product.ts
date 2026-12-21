@@ -29,6 +29,7 @@ export type Product = {
   shopName?: string;
   /** Variant family id — siblings share this. */
   templateId?: string;
+  createdAt?: string;
   /** Collapsed grid family size (>1 → card + opens options). */
   variantCount?: number;
   /** Family retail range on collapsed cards (Marketplace parity). */
