@@ -183,14 +183,20 @@ function catalogRows(data: unknown): MallRow[] {
   return [];
 }
 
-async function fetchAppCatalogRowsRaw(params: {
-  limit: number;
-  page: number;
+/** Platform `/api/app/catalog` accepts up to 500 SKUs per page. */
+const CATALOG_PAGE_SIZE = 500;
+const CATALOG_MAX_PAGES = 50;
+
+type CatalogQuery = {
   q?: string;
   categoryId?: string;
   shopId?: string;
   token?: string | null;
-}): Promise<Product[]> {
+};
+
+async function fetchAppCatalogRowsPage(
+  params: CatalogQuery & { limit: number; page: number },
+): Promise<{ rows: Product[]; hasMore: boolean }> {
   const qs = new URLSearchParams();
   qs.set('limit', String(params.limit));
   qs.set('page', String(params.page));
@@ -207,18 +213,58 @@ async function fetchAppCatalogRowsRaw(params: {
     throw new Error(platformErrorMessage(data, getApiFallbackMessage('loadProducts')));
   }
   const payload = unwrapPlatformData<unknown>(data);
-  return catalogRows(payload).map(mapAppProduct);
+  const rows = catalogRows(payload).map(mapAppProduct);
+  const meta =
+    data && typeof data === 'object'
+      ? (data as { meta?: { hasMore?: boolean } }).meta
+      : undefined;
+  const hasMore =
+    meta?.hasMore != null
+      ? Boolean(meta.hasMore) && rows.length > 0
+      : rows.length >= params.limit;
+  return { rows, hasMore };
 }
 
-async function fetchAppCatalogPage(params: {
+async function fetchAppCatalogRowsRaw(params: {
   limit: number;
   page: number;
   q?: string;
   categoryId?: string;
   shopId?: string;
   token?: string | null;
-}) {
-  const rows = await fetchAppCatalogRowsRaw(params);
+}): Promise<Product[]> {
+  const page = await fetchAppCatalogRowsPage(params);
+  return page.rows;
+}
+
+/**
+ * Load every matching SKU page, then collapse families once so the
+ * home grid shows the full buyer catalog.
+ */
+async function fetchAllAppCatalogRows(params: CatalogQuery): Promise<Product[]> {
+  const all: Product[] = [];
+  const seen = new Set<string>();
+
+  for (let page = 1; page <= CATALOG_MAX_PAGES; page += 1) {
+    const chunk = await fetchAppCatalogRowsPage({
+      ...params,
+      limit: CATALOG_PAGE_SIZE,
+      page,
+    });
+    for (const row of chunk.rows) {
+      const id = String(row.id || '').trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      all.push(row);
+    }
+    if (!chunk.hasMore) break;
+  }
+
+  return all;
+}
+
+async function fetchAppCatalogPage(params: CatalogQuery) {
+  const rows = await fetchAllAppCatalogRows(params);
   return collapseVariantsForGrid(rows);
 }
 
@@ -231,9 +277,7 @@ export async function fetchVariantSiblings(
   const shopId = String(product.shopId || '').trim();
   if (!tid) return [product];
   try {
-    let rows = await fetchAppCatalogRowsRaw({
-      limit: 100,
-      page: 1,
+    let rows = await fetchAllAppCatalogRows({
       shopId: shopId || undefined,
       token,
     });
@@ -265,8 +309,8 @@ export async function fetchVariantSiblings(
 }
 
 export async function fetchProducts(
-  limit = 200,
-  offset = 0,
+  _limit = 200,
+  _offset = 0,
   selection?: CategorySelection,
   token?: string | null,
 ) {
@@ -274,7 +318,6 @@ export async function fetchProducts(
     return [];
   }
 
-  const page = Math.floor(offset / Math.max(1, limit)) + 1;
   const categoryId =
     typeof selection === 'string' &&
     selection &&
@@ -283,17 +326,17 @@ export async function fetchProducts(
       ? selection
       : undefined;
 
-  return fetchAppCatalogPage({ limit, page, categoryId, token });
+  return fetchAppCatalogPage({ categoryId, token });
 }
 
 export async function fetchProductsForShop(
   shopId: string,
   token?: string | null,
-  limit = 80,
+  _limit = 80,
 ) {
   const id = String(shopId || '').trim();
   if (!id) return [];
-  return fetchAppCatalogPage({ limit, page: 1, shopId: id, token });
+  return fetchAppCatalogPage({ shopId: id, token });
 }
 
 export type ShopStorefront = {
@@ -377,7 +420,7 @@ export async function fetchShopStorefront(
     apiRequest<unknown>(`/api/shops/${encodeURIComponent(id)}/products`).catch(
       () => null,
     ),
-    fetchProductsForShop(id, token, 200).catch(() => [] as Product[]),
+    fetchAllAppCatalogRows({ shopId: id, token }).catch(() => [] as Product[]),
   ]);
 
   const meta =
@@ -427,6 +470,19 @@ export async function fetchShopStorefront(
       });
     });
 
+    /** Shop website used to stop at 200 SKUs — keep any App catalog rows it dropped. */
+    const seen = new Set(
+      mapped.map((p) => String(p.productId || p.id || '').trim()).filter(Boolean),
+    );
+    for (const row of appProducts) {
+      const pid = String(row.productId || '').trim();
+      const raw = String(row.id || '').trim();
+      const key = pid || (raw.includes('__') ? raw.slice(raw.indexOf('__') + 2) : raw);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      mapped.push(row);
+    }
+
     return {
       shop: {
         ...shop,
@@ -450,7 +506,10 @@ export async function fetchShopStorefront(
     };
   }
 
-  return { shop: shop.name ? shop : { ...emptyShop(), ...shop }, products: appProducts };
+  return {
+    shop: shop.name ? shop : { ...emptyShop(), ...shop },
+    products: collapseVariantsForGrid(appProducts),
+  };
 }
 
 async function fetchShopProductRows(shopId: string): Promise<{
@@ -633,8 +692,6 @@ export async function searchProducts(
       ? selection
       : undefined;
   return fetchAppCatalogPage({
-    limit: 200,
-    page: 1,
     q: query.trim(),
     categoryId,
     token,

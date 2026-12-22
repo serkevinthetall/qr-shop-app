@@ -56,7 +56,6 @@ import { mergeProductsIfChanged } from '@/utils/product-sync';
 
 type ViewMode = 'grid' | 'list';
 const VIEW_MODE_KEY = 'qr-app-products-view-mode';
-const INITIAL_PRODUCT_LIMIT = 75;
 const SKELETON_LIST_COUNT = 6;
 // Full catalog refresh only on open/pull/focus. Background price checks are cheap.
 const PRICE_POLL_INTERVAL_MS = 30000;
@@ -415,11 +414,11 @@ export default function ProductsScreen() {
     // Always refresh the full All catalog with the auth token so membership
     // pricelist prices update without requiring logout. Also fetch the active
     // chip (if any) so Just for you / category pages stay complete.
-    const allPromise = fetchProducts(INITIAL_PRODUCT_LIMIT, 0, null, authToken);
+    const allPromise = fetchProducts(undefined, 0, null, authToken);
     const selectedPromise =
       selection == null || selection === DEALS
         ? allPromise
-        : fetchProducts(INITIAL_PRODUCT_LIMIT, 0, selection, authToken);
+        : fetchProducts(undefined, 0, selection, authToken);
 
     const [allData, selectedData] = await Promise.all([allPromise, selectedPromise]);
 

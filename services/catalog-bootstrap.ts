@@ -3,8 +3,6 @@ import { fetchCategories, fetchProducts } from '@/services/product-api';
 import type { Membership, MembershipCoupon } from '@/types/membership';
 import type { Category, Product } from '@/types/product';
 
-const INITIAL_PRODUCT_LIMIT = 75;
-
 export type CatalogBootstrap = {
   products: Product[];
   categories: Category[];
@@ -76,7 +74,7 @@ export async function prefetchSessionBootstrap(token: string): Promise<SessionBo
 
   inflight = (async () => {
     const [products, categories, orders] = await Promise.all([
-      fetchProducts(INITIAL_PRODUCT_LIMIT, 0, null, token),
+      fetchProducts(undefined, 0, null, token),
       fetchCategories().catch(() => [] as Category[]),
       fetchOrders(token).catch(() => [] as Order[]),
     ]);
@@ -109,7 +107,7 @@ export async function prefetchCatalog(token?: string) {
   }
 
   const [products, categories] = await Promise.all([
-    fetchProducts(INITIAL_PRODUCT_LIMIT, 0, null),
+    fetchProducts(undefined, 0, null),
     fetchCategories().catch(() => [] as Category[]),
   ]);
 
