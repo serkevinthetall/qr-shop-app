@@ -1237,7 +1237,6 @@ export function CartLineItem({
 
 const styles = StyleSheet.create({
   card: {
-    flex: 1,
     marginBottom: 12,
     overflow: 'hidden',
     borderRadius: 16,

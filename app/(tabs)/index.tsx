@@ -731,12 +731,12 @@ export default function ProductsScreen() {
             styles.listContent,
             { paddingHorizontal: horizontalPadding - 4, paddingTop: rs(8) },
           ]}
-          columnWrapperStyle={numColumns > 1 ? { gap: gridGap, alignItems: 'stretch' } : undefined}
+          columnWrapperStyle={numColumns > 1 ? { gap: gridGap, alignItems: 'flex-start' } : undefined}
           renderItem={() =>
             viewMode === 'list' ? (
               <ProductListItemSkeleton />
             ) : (
-              <View style={{ width: cardWidth, flex: 1 }}>
+              <View style={{ width: cardWidth }}>
                 <ProductCardSkeleton width={cardWidth} />
               </View>
             )
@@ -846,7 +846,7 @@ export default function ProductsScreen() {
               paddingTop: chipBarHeight + rs(8),
             },
           ]}
-          columnWrapperStyle={numColumns > 1 ? { gap: gridGap, alignItems: 'stretch' } : undefined}
+          columnWrapperStyle={numColumns > 1 ? { gap: gridGap, alignItems: 'flex-start' } : undefined}
           removeClippedSubviews={liquid ? false : undefined}
           onScroll={handleProductsScroll}
           scrollEventThrottle={16}
@@ -909,7 +909,7 @@ export default function ProductsScreen() {
                 onCartFeedback={handleCartFeedback}
               />
             ) : (
-              <View style={{ width: cardWidth, flex: 1, alignSelf: 'stretch' }}>
+              <View style={{ width: cardWidth }}>
                 <ProductCard
                   product={item}
                   width={cardWidth}

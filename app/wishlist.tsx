@@ -154,6 +154,6 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'stretch',
+    alignItems: 'flex-start',
   },
 });
