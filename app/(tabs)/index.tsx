@@ -74,8 +74,16 @@ export default function ProductsScreen() {
   const colors = useAppColors();
   const { isDark } = useThemeMode();
   const insets = useSafeAreaInsets();
-  const { rs, horizontalPadding, gridColumns, gridGap, width, isWebsiteLayout, contentMaxWidth } =
-    useResponsive();
+  const {
+    rs,
+    horizontalPadding,
+    gridColumns,
+    gridGap,
+    width,
+    isWebsiteLayout,
+    contentMaxWidth,
+    gridPaneWidth,
+  } = useResponsive();
   const { token } = useAuth();
   const { syncPricesFromProducts } = useCart();
   const { t, lh, language } = useLanguage();
@@ -321,10 +329,13 @@ export default function ProductsScreen() {
   const numColumns = viewMode === 'list' ? 1 : gridColumns;
 
   const cardWidth = useMemo(() => {
-    const totalHorizontalPadding = horizontalPadding * 2;
+    const listPad = Math.max(horizontalPadding - 4, 0);
     const totalGaps = gridGap * (gridColumns - 1);
-    return (width - totalHorizontalPadding - totalGaps) / gridColumns;
-  }, [width, horizontalPadding, gridColumns, gridGap]);
+    return Math.max(
+      1,
+      Math.floor((gridPaneWidth - listPad * 2 - totalGaps) / gridColumns),
+    );
+  }, [gridPaneWidth, horizontalPadding, gridColumns, gridGap]);
 
   /** Show ↑ after ~6 product rows (not only at the bottom). */
   const scrollToTopAfterY = useMemo(() => {

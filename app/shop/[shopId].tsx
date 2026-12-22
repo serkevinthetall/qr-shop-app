@@ -47,8 +47,15 @@ export default function ShopCatalogScreen() {
   const { token } = useAuth();
   const { t, fs, lh, language } = useLanguage();
   const isMyanmar = language === 'my';
-  const { horizontalPadding, contentMaxWidth, gridGap, width, isWebsiteLayout, showBottomNav } =
-    useResponsive();
+  const {
+    horizontalPadding,
+    contentMaxWidth,
+    gridGap,
+    gridColumns,
+    width,
+    isWebsiteLayout,
+    showBottomNav,
+  } = useResponsive();
   const params = useLocalSearchParams<{ shopId: string; name?: string; logo?: string }>();
   const shopId = typeof params.shopId === 'string' ? decodeURIComponent(params.shopId) : '';
   const nameParam = typeof params.name === 'string' ? decodeURIComponent(params.name) : '';
@@ -142,7 +149,7 @@ export default function ShopCatalogScreen() {
   const bodyPad = isWebsiteLayout ? Math.max(horizontalPadding, 24) : 16;
   const coverH = isWebsiteLayout ? 240 : 140;
   const logoPx = isWebsiteLayout ? 72 : 56;
-  const gridCols = isWebsiteLayout ? 3 : 2;
+  const gridCols = gridColumns;
   const usable =
     (isWebsiteLayout ? Math.min(width, contentMaxWidth) : width) - bodyPad * 2;
   const cardWidth =
@@ -574,5 +581,5 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   viewToggleBtn: { paddingHorizontal: 10, paddingVertical: 4 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
 });

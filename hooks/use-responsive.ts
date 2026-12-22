@@ -62,8 +62,10 @@ export function useResponsive() {
       width - phoneHorizontalPadding * 2,
       isTablet ? 560 : 480,
     );
-    const phoneGridColumns = isTablet ? 3 : 2;
-    const phoneGridGap = isSmall ? 8 : 12;
+    /** Native / narrow web: 2 phone, 3 tablet portrait, 4 landscape / large tablet. */
+    const phoneGridColumns =
+      width >= 1100 ? 5 : width >= 900 ? 4 : width >= 600 ? 3 : 2;
+    const phoneGridGap = isSmall ? 8 : width >= 600 ? 14 : 12;
 
     const horizontalPadding = isWebsiteLayout
       ? isWide
@@ -78,14 +80,15 @@ export function useResponsive() {
       : phoneContentMaxWidth;
 
     const gridColumns = isWebsiteLayout
-      ? isWide
+      ? width >= 900
         ? 4
-        : isDesktop
-          ? 3
-          : 3
+        : 3
       : phoneGridColumns;
 
     const gridGap = isWebsiteLayout ? (isDesktop ? 20 : 16) : phoneGridGap;
+    const gridPaneWidth = isWebsiteLayout
+      ? Math.min(width, contentMaxWidth)
+      : width;
 
     const rs = (size: number) => Math.round(size * scale);
 
@@ -106,6 +109,7 @@ export function useResponsive() {
       showHamburger,
       horizontalPadding,
       contentMaxWidth,
+      gridPaneWidth,
       gridColumns,
       gridGap,
       rs,

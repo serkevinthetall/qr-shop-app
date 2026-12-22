@@ -3,7 +3,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SkeletonBox } from '@/components/skeleton';
-import { getNameBlockHeight, getProductCardMinHeight } from '@/components/products/product-card';
+import {
+  getNameBlockHeight,
+  getProductCardMinHeight,
+  shouldStackGridPrices,
+} from '@/components/products/product-card';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppColors } from '@/contexts/theme-context';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -192,7 +196,7 @@ export function ProductCardSkeleton({ width }: ProductCardSkeletonProps) {
   const { fs, language } = useLanguage();
   const cardWidth = width ?? 160;
   const nameFontSize = fs(rs(14));
-  const pricePanelH = isPhoneLayout ? 68 : 52;
+  const pricePanelH = shouldStackGridPrices(cardWidth, isPhoneLayout) ? 68 : 52;
   const cardMinHeight = getProductCardMinHeight(
     cardWidth,
     rs,

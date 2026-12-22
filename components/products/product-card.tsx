@@ -59,7 +59,18 @@ import {
 const GRID_PRICE_PANEL_H = 52;
 /** Phone cards stack retail / wholesale like the mall store. */
 const GRID_PRICE_STACK_H = 68;
+/** Side-by-side price cells clip on tablet-width cards. */
+export const STACK_GRID_PRICE_MAX_WIDTH = 280;
 const LIST_FOOTER_STRIP_H = 40;
+
+export function shouldStackGridPrices(
+  cardWidth: number | undefined,
+  isPhoneLayout: boolean,
+) {
+  if (isPhoneLayout) return true;
+  if (cardWidth == null) return false;
+  return cardWidth < STACK_GRID_PRICE_MAX_WIDTH;
+}
 
 export function getNameBlockHeight(
   language: string,
@@ -373,7 +384,9 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
     !catalogOnly &&
     (hasWholesale || product.wholesaleUnavailable === true || retail != null);
   const stackPricePanel =
-    isPhoneLayout && showWholesaleColumn && !catalogOnly;
+    shouldStackGridPrices(width, isPhoneLayout) &&
+    showWholesaleColumn &&
+    !catalogOnly;
   const pricePanelH = stackPricePanel ? GRID_PRICE_STACK_H : GRID_PRICE_PANEL_H;
   const cardMinHeight =
     width != null
