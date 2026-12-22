@@ -35,6 +35,8 @@ import {
 } from '@/constants/fonts';
 import type { Product } from '@/types/product';
 import {
+  formatCardNumber,
+  formatCardPrice,
   formatPrice,
   getProductImageUri,
   priceChannelLabel,
@@ -55,6 +57,8 @@ import {
 /** Keep wholesale / no-wholesale strips the same height (one-line layout). */
 /** Grid: side-by-side retail / wholesale panels. List: one-line wholesale strip. */
 const GRID_PRICE_PANEL_H = 52;
+/** Phone cards stack retail / wholesale like the mall store. */
+const GRID_PRICE_STACK_H = 68;
 const LIST_FOOTER_STRIP_H = 40;
 
 export function getNameBlockHeight(
@@ -74,12 +78,13 @@ export function getProductCardMinHeight(
   rs: (n: number) => number,
   language: string,
   nameFontSize: number,
+  pricePanelH = GRID_PRICE_PANEL_H,
 ) {
   const imageHeight = cardWidth;
   const nameHeight = getNameBlockHeight(language, nameFontSize);
   const contentPadding = 18;
-  /** Title/cart row + side-by-side price panels. */
-  const bottomRow = Math.max(rs(34), 34) + 10 + GRID_PRICE_PANEL_H;
+  /** Title/cart row + price panel. */
+  const bottomRow = Math.max(rs(34), 34) + 10 + pricePanelH;
 
   return Math.ceil(imageHeight + contentPadding + nameHeight + bottomRow);
 }
@@ -345,7 +350,7 @@ function CardQtyControl({
 export function ProductCard({ product, onCartFeedback, onPressCard, width }: ProductCardProps) {
   const colors = useAppColors();
   const { isDark } = useThemeMode();
-  const { rs } = useResponsive();
+  const { rs, isPhoneLayout } = useResponsive();
   const { fs, language, t } = useLanguage();
   const { isSaved, toggle } = useWishlist();
   const isFamily = (product.variantCount ?? 1) > 1;
@@ -353,13 +358,9 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
   const imageUri = getProductImageUri(product);
   const nameFontSize = fs(rs(14));
   const metaSize = fs(rs(10));
-  const priceSize = rs(14);
+  const priceSize = isPhoneLayout ? 13 : rs(14);
   const badgeSize = fs(rs(9));
   const nameFace = fontFamilyForContent(language, product.name, 'bold');
-  const cardMinHeight =
-    width != null
-      ? getProductCardMinHeight(width, rs, language, nameFontSize)
-      : undefined;
   const liquid = isLiquidUiEnabled();
   const retail = retailKs(product);
   const wholesale = wholesaleKs(product);
@@ -371,16 +372,16 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
   const showWholesaleColumn =
     !catalogOnly &&
     (hasWholesale || product.wholesaleUnavailable === true || retail != null);
+  const stackPricePanel =
+    isPhoneLayout && showWholesaleColumn && !catalogOnly;
+  const pricePanelH = stackPricePanel ? GRID_PRICE_STACK_H : GRID_PRICE_PANEL_H;
+  const cardMinHeight =
+    width != null
+      ? getProductCardMinHeight(width, rs, language, nameFontSize, pricePanelH)
+      : undefined;
   const retailPrice = retail ?? Math.max(0, Math.floor(product.list_price || 0));
-  const familyRange =
-    isFamily &&
-    product.familyPriceMinKs != null &&
-    product.familyPriceMaxKs != null
-      ? product.familyPriceMinKs === product.familyPriceMaxKs
-        ? formatPrice(product.familyPriceMinKs)
-        : `${formatPrice(product.familyPriceMinKs)} – ${formatPrice(product.familyPriceMaxKs)}`
-      : null;
-  const retailDisplay = familyRange || formatPrice(retailPrice);
+  /** Mall cards show the listed SKU price, not a min–max family range. */
+  const retailDisplay = formatCardPrice(retailPrice, language);
   const retailCompare =
     !isFamily &&
     product.compare_at != null &&
@@ -499,26 +500,28 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
 
       <View style={styles.content}>
         <View style={styles.titleRow}>
-          <Pressable
-            onPress={onPressCard}
-            disabled={!onPressCard}
-            style={{ flex: 1, minWidth: 0 }}>
-            <Text
-              style={[
-                styles.name,
-                {
-                  color: colors.text,
-                  fontSize: nameFontSize,
-                  ...(nameFace
-                    ? { fontFamily: nameFace, fontWeight: 'normal' as const }
-                    : null),
-                },
-              ]}
-              numberOfLines={1}
-              ellipsizeMode="tail">
-              {product.name}
-            </Text>
-          </Pressable>
+          <View style={styles.titleTextWrap}>
+            <Pressable
+              onPress={onPressCard}
+              disabled={!onPressCard}
+              style={styles.titlePress}>
+              <Text
+                style={[
+                  styles.name,
+                  {
+                    color: colors.text,
+                    fontSize: nameFontSize,
+                    ...(nameFace
+                      ? { fontFamily: nameFace, fontWeight: 'normal' as const }
+                      : null),
+                  },
+                ]}
+                numberOfLines={1}
+                ellipsizeMode="tail">
+                {product.name}
+              </Text>
+            </Pressable>
+          </View>
           {isFamily ? (
             <Pressable
               onPress={onPressCard}
@@ -532,6 +535,7 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
                   height: Math.max(rs(32), 32),
                   borderRadius: Math.max(rs(32), 32) / 2,
                   backgroundColor: colors.primary,
+                  flexShrink: 0,
                 },
               ]}>
               <View
@@ -556,39 +560,133 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
           style={[
             styles.gridPriceStrip,
             {
-              height: GRID_PRICE_PANEL_H,
+              flexDirection: stackPricePanel ? 'column' : 'row',
+              height: stackPricePanel ? undefined : GRID_PRICE_PANEL_H,
+              minHeight: stackPricePanel ? GRID_PRICE_STACK_H : undefined,
               backgroundColor: stripBg,
               borderColor: stripBorder,
             },
           ]}>
           {catalogOnly ? (
+            <View style={[styles.gridPriceCell, { alignItems: 'center' }]}>
+              <Pressable
+                onPress={onPressCard}
+                disabled={!onPressCard}
+                style={styles.gridPricePress}>
+                <Text
+                  style={[styles.price, styles.gridPriceValue, { color: colors.primary, fontSize: priceSize }]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail">
+                  {t('products.forView')}
+                </Text>
+              </Pressable>
+            </View>
+          ) : stackPricePanel ? (
+            <>
+              <Pressable
+                onPress={onPressCard}
+                disabled={!onPressCard}
+                style={styles.stackPriceRow}>
+                <Text
+                  style={[styles.gridPriceLabel, { color: colors.primary, fontSize: badgeSize }]}
+                  numberOfLines={1}>
+                  {t('products.retail')}
+                </Text>
+                <View style={styles.stackPriceValueWrap}>
+                  <Text
+                    style={[
+                      styles.price,
+                      styles.stackPriceValue,
+                      { color: stripFg, fontSize: priceSize },
+                    ]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail">
+                    {retailDisplay}
+                  </Text>
+                </View>
+              </Pressable>
+              <View
+                style={[
+                  styles.stackPriceDivider,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(255,255,255,0.35)'
+                      : 'rgba(15, 118, 110, 0.35)',
+                  },
+                ]}
+              />
+              <View style={styles.stackPriceRow}>
+                <Text
+                  style={[
+                    styles.gridPriceLabelMuted,
+                    { color: colors.textMuted, fontSize: badgeSize, flexShrink: 0 },
+                  ]}
+                  numberOfLines={1}>
+                  {hasWholesale && minQty != null && minQty > 0
+                    ? t('products.wholesaleMinShort', {
+                        n: formatCardNumber(minQty, language),
+                      })
+                    : t('products.wholesale')}
+                </Text>
+                {hasWholesale ? (
+                  <View style={styles.stackPriceValueRow}>
+                    <Text
+                      style={[
+                        styles.footerStripPrice,
+                        styles.stackPriceValue,
+                        { color: stripFg, fontSize: priceSize },
+                      ]}
+                      numberOfLines={1}
+                      ellipsizeMode="tail">
+                      {formatCardPrice(wholesale!, language)}
+                    </Text>
+                    {wsPercent != null ? (
+                      <View style={styles.percentChip}>
+                        <Text style={[styles.percentChipText, { fontSize: badgeSize }]}>
+                          -{wsPercent}%
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : (
+                  <View style={styles.stackPriceValueWrap}>
+                    <Text
+                      style={[
+                        styles.stackPriceValue,
+                        {
+                          color: colors.textMuted,
+                          fontSize: 12,
+                          fontWeight: '700',
+                        },
+                      ]}
+                      numberOfLines={1}>
+                      {t('products.unavailable')}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </>
+          ) : (
+            <>
+          <View style={styles.gridPriceCell}>
             <Pressable
               onPress={onPressCard}
               disabled={!onPressCard}
-              style={[styles.gridPriceCell, { alignItems: 'center' }]}>
+              style={styles.gridPricePress}>
               <Text
-                style={[styles.price, { color: colors.primary, fontSize: priceSize }]}
-                numberOfLines={1}>
-                {t('products.forView')}
+                style={[styles.gridPriceLabel, styles.gridPriceValue, { color: colors.primary, fontSize: badgeSize }]}
+                numberOfLines={1}
+                ellipsizeMode="tail">
+                {t('products.retail')}
+              </Text>
+              <Text
+                style={[styles.price, styles.gridPriceValue, { color: stripFg, fontSize: priceSize }]}
+                numberOfLines={1}
+                ellipsizeMode="tail">
+                {retailDisplay}
               </Text>
             </Pressable>
-          ) : (
-            <>
-          <Pressable
-            onPress={onPressCard}
-            disabled={!onPressCard}
-            style={styles.gridPriceCell}>
-            <Text
-              style={[styles.gridPriceLabel, { color: colors.primary, fontSize: badgeSize }]}
-              numberOfLines={1}>
-              {t('products.retail')}
-            </Text>
-            <Text
-              style={[styles.price, { color: stripFg, fontSize: priceSize }]}
-              numberOfLines={1}>
-              {retailDisplay}
-            </Text>
-          </Pressable>
+          </View>
 
           {showWholesaleColumn ? (
             <>
@@ -609,18 +707,21 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
                     <Text
                       style={[
                         styles.gridPriceLabelMuted,
+                        styles.gridPriceValue,
                         { color: colors.textMuted, fontSize: badgeSize },
                       ]}
-                      numberOfLines={1}>
+                      numberOfLines={1}
+                      ellipsizeMode="tail">
                       {minQty != null && minQty > 0
                         ? t('products.wholesaleMinShort', { n: minQty })
                         : t('products.wholesale')}
                     </Text>
                     <View style={styles.footerStripPriceRowCentered}>
                       <Text
-                        style={[styles.footerStripPrice, { color: stripFg, fontSize: priceSize }]}
-                        numberOfLines={1}>
-                        {formatPrice(wholesale!)}
+                        style={[styles.footerStripPrice, styles.gridPriceValue, { color: stripFg, fontSize: priceSize }]}
+                        numberOfLines={1}
+                        ellipsizeMode="tail">
+                        {formatCardPrice(wholesale!, language)}
                       </Text>
                       {wsPercent != null ? (
                         <View style={styles.percentChip}>
@@ -635,9 +736,11 @@ export function ProductCard({ product, onCartFeedback, onPressCard, width }: Pro
                   <Text
                     style={[
                       styles.gridPriceLabelMuted,
+                      styles.gridPriceValue,
                       { color: colors.textMuted, fontSize: badgeSize },
                     ]}
-                    numberOfLines={2}>
+                    numberOfLines={2}
+                    ellipsizeMode="tail">
                     {t('products.notAvailableWholesale')}
                   </Text>
                 )}
@@ -1164,8 +1267,18 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     minHeight: 32,
   },
+  titleTextWrap: {
+    flex: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+  },
+  titlePress: {
+    width: '100%',
+  },
   name: {
     fontWeight: '700',
+    width: '100%',
+    overflow: 'hidden',
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   retailBadge: {
@@ -1191,6 +1304,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     justifyContent: 'center',
     gap: 3,
+    overflow: 'hidden',
+  },
+  gridPriceCellPhone: {
+    paddingHorizontal: 6,
+  },
+  gridPricePress: {
+    width: '100%',
+    minWidth: 0,
+    overflow: 'hidden',
+  },
+  gridPriceValue: {
+    width: '100%',
+    maxWidth: '100%',
+    overflow: 'hidden',
   },
   gridPriceDivider: {
     width: 1,
@@ -1205,6 +1332,37 @@ const styles = StyleSheet.create({
   gridPriceLabelMuted: {
     fontWeight: '600',
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  stackPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    minWidth: 0,
+  },
+  stackPriceValueWrap: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'flex-end',
+  },
+  stackPriceValueRow: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+  },
+  stackPriceValue: {
+    flexShrink: 1,
+    textAlign: 'right',
+    maxWidth: '100%',
+  },
+  stackPriceDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 8,
   },
   someSoldOutBadge: {
     position: 'absolute',
@@ -1304,6 +1462,8 @@ const styles = StyleSheet.create({
   price: {
     flexShrink: 1,
     fontWeight: '700',
+    overflow: 'hidden',
+    maxWidth: '100%',
   },
   priceStrike: {
     flexShrink: 1,
@@ -1355,10 +1515,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minWidth: 0,
+    maxWidth: '100%',
   },
   footerStripPrice: {
-    flexShrink: 0,
+    flexShrink: 1,
     fontWeight: '800',
+    overflow: 'hidden',
+    maxWidth: '100%',
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   footerStripEmpty: {
@@ -1381,6 +1545,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    flexShrink: 0,
     shadowColor: '#000',
     shadowOpacity: 0.28,
     shadowRadius: 4,

@@ -188,11 +188,18 @@ type ProductCardSkeletonProps = {
 
 export function ProductCardSkeleton({ width }: ProductCardSkeletonProps) {
   const colors = useAppColors();
-  const { rs } = useResponsive();
+  const { rs, isPhoneLayout } = useResponsive();
   const { fs, language } = useLanguage();
   const cardWidth = width ?? 160;
   const nameFontSize = fs(rs(14));
-  const cardMinHeight = getProductCardMinHeight(cardWidth, rs, language, nameFontSize);
+  const pricePanelH = isPhoneLayout ? 68 : 52;
+  const cardMinHeight = getProductCardMinHeight(
+    cardWidth,
+    rs,
+    language,
+    nameFontSize,
+    pricePanelH,
+  );
   const nameHeight = getNameBlockHeight(language, nameFontSize);
 
   return (
@@ -213,7 +220,10 @@ export function ProductCardSkeleton({ width }: ProductCardSkeletonProps) {
           <SkeletonBox style={styles.priceLine} borderRadius={6} />
           <SkeletonBox style={styles.plusBtn} borderRadius={999} />
         </View>
-        <SkeletonBox style={styles.footerStrip} borderRadius={12} />
+        <SkeletonBox
+          style={[styles.footerStrip, { height: pricePanelH }]}
+          borderRadius={12}
+        />
       </View>
     </View>
   );

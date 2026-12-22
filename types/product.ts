@@ -120,6 +120,22 @@ export function formatPrice(price: number) {
   return `${price.toLocaleString()} Ks`;
 }
 
+const MYANMAR_DIGITS = ['၀', '၁', '၂', '၃', '၄', '၅', '၆', '၇', '၈', '၉'] as const;
+
+/** Card count: `20` or `၂၀`. */
+export function formatCardNumber(value: number, language: string) {
+  const western = Math.round(Number(value) || 0).toLocaleString('en-US');
+  if (language !== 'my') return western;
+  return western.replace(/[0-9]/g, (d) => MYANMAR_DIGITS[Number(d)] ?? d);
+}
+
+/** Card money label: `15,300 Ks` or `၁၅,၃၀၀ ကျပ်`. */
+export function formatCardPrice(price: number, language: string) {
+  return language === 'my'
+    ? `${formatCardNumber(price, language)} ကျပ်`
+    : `${formatCardNumber(price, language)} Ks`;
+}
+
 type PricedProduct = Pick<
   Product,
   | 'list_price'
