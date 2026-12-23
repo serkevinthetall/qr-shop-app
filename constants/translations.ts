@@ -198,6 +198,9 @@ const en: TranslationTree = {
     backToOrders: 'Back to Orders',
     notFound: 'Order not found.',
     goBack: 'Go Back',
+    downloadImage: 'Download as image',
+    downloadingImage: 'Saving image...',
+    downloadImageFailed: 'Could not save the order image.',
   },
   cart: {
     title: 'Cart',
@@ -803,6 +806,9 @@ const my: TranslationTree = {
     backToOrders: 'အော်ဒါများသို့ ပြန်သွားရန်',
     notFound: 'အော်ဒါ မတွေ့ပါ။',
     goBack: 'ပြန်သွားရန်',
+    downloadImage: 'ပုံအဖြစ် ဒေါင်းလုဒ်လုပ်ရန်',
+    downloadingImage: 'ပုံသိမ်းနေသည်...',
+    downloadImageFailed: 'အော်ဒါပုံ သိမ်း၍ မရပါ။',
   },
   cart: {
     title: 'စျေးခြင်း',

@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
+import { captureRef } from 'react-native-view-shot';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DetailHeaderBar } from '@/components/detail-header-bar';
@@ -27,6 +28,8 @@ import { rememberShopChromeSession } from '@/services/shop-session';
 import { formatPrice } from '@/types/product';
 import { formatMyanmarDateTime } from '@/utils/datetime';
 import { isLiquidUiEnabled, liquidGlassBorder, liquidGlassFill } from '@/utils/liquid-ui';
+import { formatOrderReceiptHtml, orderReceiptFilename } from '@/utils/order-receipt-html';
+import { saveOrderReceiptImage } from '@/utils/save-order-image';
 
 type AppColors = ReturnType<typeof useAppColors>;
 
@@ -73,6 +76,8 @@ export default function OrderDetailScreen() {
   const [comingLater, setComingLater] = useState<DeliveryBucketItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [savingImage, setSavingImage] = useState(false);
+  const receiptRef = useRef<View>(null);
 
   useEffect(() => {
     if (queryShopId) rememberShopChromeSession(queryShopId);
@@ -148,11 +153,81 @@ export default function OrderDetailScreen() {
   const showDeliverySplit =
     deliveryStatus === 'partial' || deliveryStatus === 'preparing' || deliveryStatus === 'delivered';
 
+  async function onDownloadImage() {
+    if (!order || savingImage) return;
+    setSavingImage(true);
+    try {
+      const html = formatOrderReceiptHtml(order, lines, t);
+      const filename = orderReceiptFilename(order.name);
+      let nativeUri: string | null = null;
+      if (Platform.OS !== 'web') {
+        nativeUri = await captureRef(receiptRef, {
+          format: 'jpg',
+          quality: 0.92,
+          result: 'tmpfile',
+        });
+      }
+      await saveOrderReceiptImage({ html, filename, nativeUri });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : t('orderDetail.downloadImageFailed');
+      if (/cancel|dismiss|abort/i.test(message)) return;
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(t('orderDetail.downloadImageFailed'));
+      } else {
+        Alert.alert(t('orderDetail.downloadImageFailed'));
+      }
+    } finally {
+      setSavingImage(false);
+    }
+  }
+
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={safeEdges}>
       <DetailHeaderBar title={t('orderDetail.title')} />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {Platform.OS !== 'web' ? (
+          <View
+            ref={receiptRef}
+            collapsable={false}
+            pointerEvents="none"
+            style={styles.receiptShot}>
+            <Text style={styles.receiptShop}>{order.shop_name || 'QR Shop'}</Text>
+            <Text style={styles.receiptOrder}>{order.name}</Text>
+            <Text style={styles.receiptMuted}>{t('orderDetail.orderNumber')}</Text>
+            <Text style={styles.receiptStatus}>
+              {getStatusLabel(order.state, t, deliveryStatus)}
+            </Text>
+            <Text style={styles.receiptLabel}>{t('orderDetail.date')}</Text>
+            <Text style={styles.receiptValue}>{formatMyanmarDateTime(order.date_order)}</Text>
+            {isPickupOrder ? (
+              <>
+                <Text style={styles.receiptLabel}>{t('orderDetail.pickupPoint')}</Text>
+                <Text style={styles.receiptValue}>{pickupPlace || t('orderDetail.pickupPoint')}</Text>
+              </>
+            ) : shippingLabel ? (
+              <>
+                <Text style={styles.receiptLabel}>{t('orderDetail.deliveryAddress')}</Text>
+                <Text style={styles.receiptValue}>{shippingLabel}</Text>
+              </>
+            ) : null}
+            <Text style={styles.receiptSection}>{t('orderDetail.items')}</Text>
+            {lines.map((line) => (
+              <View key={`shot-${line.id}`} style={styles.receiptItem}>
+                <View style={styles.receiptItemTop}>
+                  <Text style={styles.receiptItemName}>{line.name}</Text>
+                  <Text style={styles.receiptItemTotal}>{formatPrice(line.price_subtotal)}</Text>
+                </View>
+                <Text style={styles.receiptMuted}>
+                  {t('orderDetail.qty')}: {line.product_uom_qty} × {formatPrice(line.price_unit)}
+                </Text>
+              </View>
+            ))}
+            <Text style={styles.receiptLabel}>{t('orderDetail.total')}</Text>
+            <Text style={styles.receiptTotal}>{formatPrice(order.amount_total)}</Text>
+          </View>
+        ) : null}
+
         <LiquidSurface
           style={[styles.summaryCard, { borderColor: cardBorder }]}
           backgroundColor={colors.card}
@@ -362,6 +437,20 @@ export default function OrderDetailScreen() {
             </Text>
           </LiquidSurface>
         ))}
+
+        <Button
+          mode="contained"
+          icon="download"
+          onPress={() => {
+            void onDownloadImage();
+          }}
+          loading={savingImage}
+          disabled={savingImage}
+          buttonColor={colors.primary}
+          textColor="#ffffff"
+          style={styles.downloadBtn}>
+          {savingImage ? t('orderDetail.downloadingImage') : t('orderDetail.downloadImage')}
+        </Button>
 
       </ScrollView>
     </SafeAreaView>
@@ -594,5 +683,94 @@ const styles = StyleSheet.create({
   errorText: {
     marginBottom: 16,
     textAlign: 'center',
+  },
+  downloadBtn: {
+    marginTop: 12,
+    borderRadius: 12,
+  },
+  receiptShot: {
+    position: 'absolute',
+    left: -4000,
+    top: 0,
+    width: 360,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 18,
+    paddingVertical: 20,
+  },
+  receiptShop: {
+    color: '#0d9488',
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  receiptOrder: {
+    marginTop: 6,
+    color: '#111111',
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  receiptMuted: {
+    marginTop: 4,
+    color: '#6b7280',
+    fontSize: 12,
+  },
+  receiptStatus: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: '#0d9488',
+    color: '#0d9488',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  receiptLabel: {
+    marginTop: 12,
+    color: '#6b7280',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  receiptValue: {
+    marginTop: 3,
+    color: '#111111',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  receiptSection: {
+    marginTop: 18,
+    marginBottom: 4,
+    color: '#111111',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  receiptItem: {
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+    paddingVertical: 10,
+  },
+  receiptItemTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  receiptItemName: {
+    flex: 1,
+    color: '#111111',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  receiptItemTotal: {
+    color: '#0d9488',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  receiptTotal: {
+    marginTop: 4,
+    color: '#0d9488',
+    fontSize: 18,
+    fontWeight: '800',
   },
 });
