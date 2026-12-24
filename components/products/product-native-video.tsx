@@ -1,10 +1,23 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 
-export function ProductNativeVideo({ uri }: { uri: string }) {
+export function ProductNativeVideo({
+  uri,
+  playing,
+}: {
+  uri: string;
+  playing?: boolean;
+}) {
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = false;
   });
+
+  useEffect(() => {
+    if (playing) player.play();
+    else player.pause();
+  }, [player, playing]);
+
   return (
     <VideoView
       player={player}

@@ -47,6 +47,42 @@ function VideoSwipeLayer({ onSwipe }: { onSwipe: (delta: number) => void }) {
   );
 }
 
+function WebProductVideo({
+  uri,
+  playing,
+  onPlayingChange,
+}: {
+  uri: string;
+  playing: boolean;
+  onPlayingChange: (next: boolean) => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const node = videoRef.current;
+    if (!node) return;
+    if (playing) void node.play().catch(() => onPlayingChange(false));
+    else node.pause();
+  }, [playing, onPlayingChange]);
+
+  return createElement('video', {
+    ref: videoRef,
+    src: uri,
+    controls: true,
+    playsInline: true,
+    preload: 'metadata',
+    onPlay: () => onPlayingChange(true),
+    onPause: () => onPlayingChange(false),
+    onEnded: () => onPlayingChange(false),
+    style: {
+      width: '100%',
+      height: '100%',
+      objectFit: 'contain',
+      backgroundColor: '#111',
+    },
+  });
+}
+
 export function ProductMediaGallery({
   sku,
   siblings,
@@ -57,15 +93,18 @@ export function ProductMediaGallery({
   height?: number;
 }) {
   const slides = useMemo(() => productMediaSlides(sku, siblings), [sku, siblings]);
+  const posterUri = slides.find((slide) => slide.type === 'image')?.uri;
   const pagerRef = useRef<ScrollView>(null);
   const mouseDrag = useRef({ active: false, x: 0, y: 0 });
   const [index, setIndex] = useState(0);
   const [frameW, setFrameW] = useState(0);
+  const [videoPlaying, setVideoPlaying] = useState(false);
   const safeIndex = clampIndex(index, slides.length);
   const current = slides[safeIndex];
 
   useEffect(() => {
     setIndex(0);
+    setVideoPlaying(false);
     pagerRef.current?.scrollTo({ x: 0, animated: false });
   }, [sku.id]);
 
@@ -73,6 +112,10 @@ export function ProductMediaGallery({
     if (!frameW) return;
     pagerRef.current?.scrollTo({ x: safeIndex * frameW, animated: false });
   }, [frameW]);
+
+  useEffect(() => {
+    if (current?.type !== 'video') setVideoPlaying(false);
+  }, [current]);
 
   function scrollToIndex(next: number, animated = true) {
     const target = clampIndex(next, slides.length);
@@ -101,22 +144,38 @@ export function ProductMediaGallery({
         <View style={styles.slideFill}>
           {active ? (
             Platform.OS === 'web' ? (
-              createElement('video', {
-                src: slide.uri,
-                controls: true,
-                playsInline: true,
-                preload: 'metadata',
-                style: { width: '100%', height: '100%', backgroundColor: '#111' },
-              })
+              <WebProductVideo
+                uri={slide.uri}
+                playing={videoPlaying}
+                onPlayingChange={setVideoPlaying}
+              />
             ) : (
-              <ProductNativeVideo uri={slide.uri} />
+              <ProductNativeVideo uri={slide.uri} playing={videoPlaying} />
             )
+          ) : posterUri ? (
+            <Image
+              source={{ uri: posterUri }}
+              style={styles.image}
+              contentFit="contain"
+              transition={200}
+            />
           ) : (
-            <View style={styles.videoIdle}>
-              <MaterialIcons name="play-arrow" size={36} color="#fff" />
-            </View>
+            <View style={styles.videoIdle} />
           )}
-          {slides.length > 1 ? <VideoSwipeLayer onSwipe={go} /> : null}
+          {slides.length > 1 && (!active || !videoPlaying) ? (
+            <VideoSwipeLayer onSwipe={go} />
+          ) : null}
+          {active && !videoPlaying ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Play video"
+              onPress={() => setVideoPlaying(true)}
+              style={styles.playHit}>
+              <View style={styles.playBtn}>
+                <MaterialIcons name="play-arrow" size={42} color="#fff" />
+              </View>
+            </Pressable>
+          ) : null}
         </View>
       );
     }
@@ -124,7 +183,7 @@ export function ProductMediaGallery({
       <Image
         source={{ uri: slide.uri }}
         style={styles.image}
-        contentFit="cover"
+        contentFit="contain"
         transition={200}
       />
     );
@@ -232,7 +291,7 @@ export function ProductMediaGallery({
                   <Text style={styles.videoThumbText}>Video</Text>
                 </View>
               ) : (
-                <Image source={{ uri: slide.uri }} style={styles.thumbImage} contentFit="cover" />
+                <Image source={{ uri: slide.uri }} style={styles.thumbImage} contentFit="contain" />
               )}
             </Pressable>
           ))}
@@ -248,11 +307,29 @@ const styles = StyleSheet.create({
     backgroundColor: '#eee',
     overflow: 'hidden',
   },
-  slideFill: { width: '100%', height: '100%' },
+  slideFill: { width: '100%', height: '100%', backgroundColor: '#111' },
   image: { width: '100%', height: '100%' },
   videoIdle: {
     flex: 1,
     backgroundColor: '#111',
+  },
+  playHit: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginTop: -32,
+    marginLeft: -32,
+    width: 64,
+    height: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 4,
+  },
+  playBtn: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(15,23,22,0.62)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -268,7 +345,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15,23,22,0.55)',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 3,
+    zIndex: 5,
   },
   arrowLeft: { left: 10 },
   arrowRight: { right: 10 },
@@ -280,7 +357,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15,23,22,0.62)',
     paddingHorizontal: 8,
     paddingVertical: 3,
-    zIndex: 3,
+    zIndex: 5,
   },
   counterText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   thumbs: { gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
@@ -291,6 +368,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: '#e5e7eb',
+    backgroundColor: '#f8fafc',
   },
   thumbOn: { borderColor: '#0d9488', borderWidth: 2 },
   thumbImage: { width: '100%', height: '100%' },
