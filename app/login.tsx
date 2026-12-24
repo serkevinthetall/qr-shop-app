@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Redirect, useFocusEffect } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
@@ -55,6 +55,7 @@ export default function LoginScreen() {
   const { rs, contentMaxWidth, horizontalPadding } = useResponsive();
   const { t, fs, lh, language } = useLanguage();
   const { user, signIn, signUp } = useAuth();
+  const params = useLocalSearchParams<{ returnTo?: string }>();
   const keyboardPadding = useKeyboardBottomPadding(32);
   const [mode, setMode] = useState<AuthMode>('login');
   const [login, setLogin] = useState('');
@@ -256,6 +257,10 @@ export default function LoginScreen() {
   };
 
   if (user && !isPreparingSession) {
+    const returnTo = String(params.returnTo || '').trim();
+    if (returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+      return <Redirect href={returnTo as Href} />;
+    }
     return <Redirect href="/(tabs)" />;
   }
 

@@ -95,7 +95,9 @@ export const AddressCheckoutSection = forwardRef<AddressCheckoutHandle, AddressC
             setSelectedAddressId(currentId);
             onSelectionChange?.(currentId);
           } else {
-            selectAddressId(checkoutAddresses[0]?.id ?? null);
+            const preferred =
+              getMainAddress(checkoutAddresses) || checkoutAddresses[0] || null;
+            selectAddressId(preferred?.id ?? null);
           }
 
           setLoadError('');

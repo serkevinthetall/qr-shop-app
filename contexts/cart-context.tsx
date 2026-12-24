@@ -48,7 +48,7 @@ type CartContextValue = {
     zip?: string;
     shopId?: string | null;
     /** When pickup, strip Delivery line (fee always free). */
-    mode?: 'delivery' | 'pickup';
+    mode?: 'delivery' | 'pickup' | 'express';
   }) => Promise<void>;
 };
 
@@ -162,8 +162,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           ),
         );
         const feeKs = quotes.reduce((sum, q) => {
-          if (!q?.canDelivery || q.deliveryFeeKs == null) return sum;
-          return sum + Math.max(0, Number(q.deliveryFeeKs) || 0);
+          if (!q) return sum;
+          if (options.mode === 'express') {
+            if (!q.canExpress || q.expressFeeKs == null) return sum;
+            return sum + Math.max(0, Number(q.expressFeeKs) || 0);
+          }
+          if (q.canDelivery && q.deliveryFeeKs != null) {
+            return sum + Math.max(0, Number(q.deliveryFeeKs) || 0);
+          }
+          if (q.canExpress && q.expressFeeKs != null) {
+            return sum + Math.max(0, Number(q.expressFeeKs) || 0);
+          }
+          return sum;
         }, 0);
 
         const feeProduct = deliveryFeeToProduct({

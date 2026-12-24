@@ -82,11 +82,15 @@ function MethodChip({
   selected,
   onPress,
   colors,
+  fontSize,
+  lineHeight,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   colors: ReturnType<typeof useAppColors>;
+  fontSize: number;
+  lineHeight: number;
 }) {
   return (
     <Pressable
@@ -103,7 +107,11 @@ function MethodChip({
       <Text
         style={[
           styles.chipLabel,
-          { color: selected ? colors.primaryDark : colors.text },
+          {
+            color: selected ? colors.primaryDark : colors.text,
+            fontSize,
+            lineHeight,
+          },
         ]}
         numberOfLines={1}>
         {label}
@@ -163,6 +171,10 @@ export const FulfillmentCheckoutSection = forwardRef<
   shopPhoneRef.current = shopPhone;
   const [optionsReady, setOptionsReady] = useState(false);
   const optionsReadyRef = useRef(false);
+  const [optionsError, setOptionsError] = useState('');
+  const optionsErrorRef = useRef('');
+  optionsErrorRef.current = optionsError;
+  const [optionsRetry, setOptionsRetry] = useState(0);
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
   const onAvailabilityChangeRef = useRef(onAvailabilityChange);
@@ -221,6 +233,8 @@ export const FulfillmentCheckoutSection = forwardRef<
     setShopExpressOn(false);
     setDeliveryFeeKs(null);
     setExpressFeeKs(null);
+    setOptionsError('');
+    optionsErrorRef.current = '';
     /** Keep buyer township — only shop delivery options change. */
   }, [shopId]);
 
@@ -407,6 +421,8 @@ export const FulfillmentCheckoutSection = forwardRef<
         setCanExpress(nextCanExpress);
         setDeliveryFeeKs(nextDeliveryFee);
         setExpressFeeKs(nextExpressFee);
+        setOptionsError('');
+        optionsErrorRef.current = '';
         setOptionsReady(true);
         optionsReadyRef.current = true;
 
@@ -439,13 +455,17 @@ export const FulfillmentCheckoutSection = forwardRef<
         });
       } catch (err) {
         if (cancelled) return;
-        const message = getUserFacingError(err, t('fulfillment.loadingOptions'));
-        if (message) onErrorRef.current(message);
+        const message =
+          getUserFacingError(err, t('fulfillment.optionsFailed')) ||
+          t('fulfillment.optionsFailed');
+        onErrorRef.current(message);
         setCanPickup(false);
         setCanDelivery(false);
         setCanExpress(false);
-        setShopDeliveryOn(false);
-        setShopExpressOn(false);
+        setDeliveryFeeKs(null);
+        setExpressFeeKs(null);
+        setOptionsError(message);
+        optionsErrorRef.current = message;
         setOptionsReady(true);
         optionsReadyRef.current = true;
         methodRef.current = null;
@@ -458,7 +478,7 @@ export const FulfillmentCheckoutSection = forwardRef<
           deliveryFeeKs: null,
           expressFeeKs: null,
           shopPhone: shopPhoneRef.current,
-          closed: true,
+          closed: false,
         });
       } finally {
         if (!cancelled) setIsLoadingOptions(false);
@@ -471,18 +491,24 @@ export const FulfillmentCheckoutSection = forwardRef<
     };
     // optionsReady intentionally omitted — read via ref so re-quotes do not blank UI
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [emitAvailability, extraShopIds, shopId, t, townshipId, townshipSeeded]);
+  }, [emitAvailability, extraShopIds, optionsRetry, shopId, t, townshipId, townshipSeeded]);
 
   useImperativeHandle(
     ref,
     () => ({
       resolveSelection: async () => {
+        if (optionsErrorRef.current) {
+          throw new Error(optionsErrorRef.current);
+        }
         if (!method || (!canPickup && !canDelivery && !canExpress)) {
           throw new Error(t('fulfillment.closedCheckout'));
         }
 
         if (method === 'pickup') {
-          let addressId = selectedContactIdRef.current;
+          let addressId = (await addressRef.current?.resolveAddressId()) || null;
+          if (!addressId) {
+            addressId = selectedContactIdRef.current;
+          }
           if (!addressId) {
             try {
               addressId = await resolveMainContactId();
@@ -516,31 +542,39 @@ export const FulfillmentCheckoutSection = forwardRef<
 
   const chipCount = Number(canPickup) + Number(canDelivery) + Number(canExpress);
   const shopFullyOff = !canPickup && !shopDeliveryOn && !shopExpressOn;
-  const locationClosed = Boolean(townshipId) && chipCount === 0;
-  const closed = optionsReady && !isLoadingOptions && (shopFullyOff || locationClosed);
+  const locationClosed = Boolean(townshipId) && chipCount === 0 && !optionsError;
+  const closed =
+    optionsReady && !isLoadingOptions && !optionsError && (shopFullyOff || locationClosed);
   /** Need an address to unlock Delivery/Express when township not known yet. */
   const needsAddressToUnlock =
     optionsReady &&
     !closed &&
+    !optionsError &&
     !townshipId &&
     !canDelivery &&
     !canExpress &&
     (shopDeliveryOn || shopExpressOn);
-  /** Marketplace: chips only when buyer can choose (2+ methods). */
-  const showFulfillChips = optionsReady && !closed && chipCount >= 2;
+  /** Show every available method, including Pickup-only, so the chip stays visible. */
+  const showFulfillChips = optionsReady && !closed && !optionsError && chipCount >= 1;
   const activeFee =
     method === 'express' ? expressFeeKs : method === 'delivery' ? deliveryFeeKs : 0;
+  /** Keep address pick on Delivery, Express, Pickup, and unsupported location. */
   const showAddressPanel =
-    !closed &&
     optionsReady &&
-    (method === 'delivery' || method === 'express' || needsAddressToUnlock);
-  const showPickupPanel = !closed && optionsReady && method === 'pickup';
+    (closed ||
+      Boolean(optionsError) ||
+      method === 'delivery' ||
+      method === 'express' ||
+      method === 'pickup' ||
+      needsAddressToUnlock);
+  const showPickupPanel = !closed && !optionsError && optionsReady && method === 'pickup';
 
   useEffect(() => {
     if (!optionsReady) return;
     const nextClosed =
-      (!canPickup && !shopDeliveryOn && !shopExpressOn) ||
-      (Boolean(townshipId) && !canPickup && !canDelivery && !canExpress);
+      !optionsError &&
+      ((!canPickup && !shopDeliveryOn && !shopExpressOn) ||
+        (Boolean(townshipId) && !canPickup && !canDelivery && !canExpress));
     // Keep parent fee label / closed flag in sync when method changes.
     emitAvailability({
       canPickup,
@@ -560,6 +594,7 @@ export const FulfillmentCheckoutSection = forwardRef<
     emitAvailability,
     expressFeeKs,
     method,
+    optionsError,
     optionsReady,
     shopDeliveryOn,
     shopExpressOn,
@@ -580,6 +615,46 @@ export const FulfillmentCheckoutSection = forwardRef<
             {t('fulfillment.loadingOptions')}
           </Text>
         </View>
+      ) : null}
+
+      {optionsError ? (
+        <LiquidSurface
+          style={[styles.card, { borderColor: cardBorder }]}
+          backgroundColor={colors.card}
+          glassStyle="regular"
+          interactive
+          cornerRadius={16}>
+          <Text
+            style={[
+              styles.closedTitle,
+              { color: colors.text, fontSize: fs(rs(15)), lineHeight: lh(15) },
+            ]}>
+            {t('fulfillment.optionsFailed')}
+          </Text>
+          <Text
+            style={{
+              color: colors.textMuted,
+              fontSize: fs(rs(13)),
+              lineHeight: lh(13),
+              marginTop: 8,
+            }}>
+            {optionsError}
+          </Text>
+          <Pressable
+            onPress={() => setOptionsRetry((n) => n + 1)}
+            accessibilityRole="button"
+            style={{ marginTop: 12 }}>
+            <Text
+              style={{
+                color: colors.primary,
+                fontSize: fs(rs(14)),
+                lineHeight: lh(14),
+                fontWeight: '700',
+              }}>
+              {t('fulfillment.retryOptions')}
+            </Text>
+          </Pressable>
+        </LiquidSurface>
       ) : null}
 
       {closed ? (
@@ -616,6 +691,15 @@ export const FulfillmentCheckoutSection = forwardRef<
               {t('fulfillment.closedCheckoutNoPhone')}
             </Text>
           )}
+          <Text
+            style={{
+              color: colors.textMuted,
+              fontSize: fs(rs(13)),
+              lineHeight: lh(13),
+              marginTop: 10,
+            }}>
+            {t('fulfillment.closedCheckoutChangeAddress')}
+          </Text>
         </LiquidSurface>
       ) : null}
 
@@ -628,6 +712,8 @@ export const FulfillmentCheckoutSection = forwardRef<
               selected={method === 'delivery'}
               onPress={() => setFulfillment('delivery')}
               colors={colors}
+              fontSize={fs(rs(13))}
+              lineHeight={lh(13)}
             />
           ) : null}
           {canExpress ? (
@@ -636,6 +722,8 @@ export const FulfillmentCheckoutSection = forwardRef<
               selected={method === 'express'}
               onPress={() => setFulfillment('express')}
               colors={colors}
+              fontSize={fs(rs(13))}
+              lineHeight={lh(13)}
             />
           ) : null}
           {canPickup ? (
@@ -644,6 +732,8 @@ export const FulfillmentCheckoutSection = forwardRef<
               selected={method === 'pickup'}
               onPress={() => setFulfillment('pickup')}
               colors={colors}
+              fontSize={fs(rs(13))}
+              lineHeight={lh(13)}
             />
           ) : null}
         </View>
@@ -739,23 +829,17 @@ export const FulfillmentCheckoutSection = forwardRef<
           interactive
           cornerRadius={16}>
           <View>
-            {chipCount === 1 && method ? (
-              <Text
-                style={[
-                  styles.hintLabel,
-                  { color: colors.textMuted, fontSize: fs(rs(12)), lineHeight: lh(12) },
-                ]}>
-                {method === 'express' ? t('fulfillment.express') : t('fulfillment.delivery')}
-              </Text>
-            ) : needsAddressToUnlock ? (
-              <Text
-                style={[
-                  styles.hintLabel,
-                  { color: colors.textMuted, fontSize: fs(rs(12)), lineHeight: lh(12) },
-                ]}>
-                {t('fulfillment.deliveryAddress')}
-              </Text>
-            ) : null}
+            <Text
+              style={[
+                styles.hintLabel,
+                { color: colors.textMuted, fontSize: fs(rs(12)), lineHeight: lh(12) },
+              ]}>
+              {method === 'pickup'
+                ? t('fulfillment.pickupArea')
+                : method === 'express'
+                  ? t('fulfillment.expressAddress')
+                  : t('fulfillment.deliveryAddress')}
+            </Text>
             {method && (method === 'delivery' || method === 'express') && activeFee != null ? (
               <Text
                 style={{

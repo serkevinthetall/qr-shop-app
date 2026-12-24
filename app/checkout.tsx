@@ -720,6 +720,40 @@ export default function CheckoutScreen() {
             onAddressSelectionChange={handleAddressSelectionChange}
             onAvailabilityChange={handleAvailabilityChange}
           />
+        ) : checkoutShopId ? (
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}>
+            <Text
+              style={[
+                styles.cardTitle,
+                { color: colors.text, fontSize: fs(16), lineHeight: lh(16) },
+              ]}>
+              {t('fulfillment.howToFulfill')}
+            </Text>
+            <Text
+              style={{
+                color: colors.textMuted,
+                fontSize: fs(14),
+                lineHeight: lh(14),
+                marginBottom: 12,
+              }}>
+              {t('checkout.errorNotSignedIn')}
+            </Text>
+            <Button
+              mode="contained"
+              onPress={() =>
+                router.push(
+                  `/login?returnTo=${encodeURIComponent(
+                    `/checkout?shopId=${checkoutShopId}`,
+                  )}` as Href,
+                )
+              }>
+              {t('web.signIn')}
+            </Button>
+          </View>
         ) : null}
 
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
