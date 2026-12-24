@@ -1,12 +1,51 @@
-import { createElement, useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { createElement, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Image } from 'expo-image';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 
 import { ProductNativeVideo } from '@/components/products/product-native-video';
 import { ProductRibbonBadge } from '@/components/products/product-ribbon';
-import { productMediaSlides } from '@/lib/product-media';
+import { productMediaSlides, type ProductMediaSlide } from '@/lib/product-media';
 import type { Product } from '@/types/product';
+
+function clampIndex(index: number, length: number) {
+  if (length <= 0) return 0;
+  return Math.max(0, Math.min(length - 1, index));
+}
+
+function VideoSwipeLayer({ onSwipe }: { onSwipe: (delta: number) => void }) {
+  const onSwipeRef = useRef(onSwipe);
+  onSwipeRef.current = onSwipe;
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          Math.abs(gesture.dx) > 10 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dx <= -36) onSwipeRef.current(1);
+          else if (gesture.dx >= 36) onSwipeRef.current(-1);
+        },
+      }),
+    [],
+  );
+
+  return (
+    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      <View style={styles.videoSwipeHit} {...pan.panHandlers} />
+      <View pointerEvents="none" style={styles.videoControlsGap} />
+    </View>
+  );
+}
 
 export function ProductMediaGallery({
   sku,
@@ -18,49 +57,140 @@ export function ProductMediaGallery({
   height?: number;
 }) {
   const slides = useMemo(() => productMediaSlides(sku, siblings), [sku, siblings]);
+  const pagerRef = useRef<ScrollView>(null);
+  const mouseDrag = useRef({ active: false, x: 0, y: 0 });
   const [index, setIndex] = useState(0);
-  const safeIndex = Math.min(index, Math.max(0, slides.length - 1));
+  const [frameW, setFrameW] = useState(0);
+  const safeIndex = clampIndex(index, slides.length);
   const current = slides[safeIndex];
 
   useEffect(() => {
     setIndex(0);
+    pagerRef.current?.scrollTo({ x: 0, animated: false });
   }, [sku.id]);
+
+  useEffect(() => {
+    if (!frameW) return;
+    pagerRef.current?.scrollTo({ x: safeIndex * frameW, animated: false });
+  }, [frameW]);
+
+  function scrollToIndex(next: number, animated = true) {
+    const target = clampIndex(next, slides.length);
+    setIndex(target);
+    if (frameW) pagerRef.current?.scrollTo({ x: target * frameW, animated });
+  }
 
   function go(delta: number) {
     if (slides.length < 2) return;
-    setIndex((prev) => {
-      const next = prev + delta;
-      if (next < 0) return slides.length - 1;
-      if (next >= slides.length) return 0;
-      return next;
-    });
+    scrollToIndex(safeIndex + delta);
+  }
+
+  function settlePager(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    if (!frameW) return;
+    const next = clampIndex(
+      Math.round(event.nativeEvent.contentOffset.x / frameW),
+      slides.length,
+    );
+    setIndex(next);
+  }
+
+  function renderSlide(slide: ProductMediaSlide, slideIndex: number) {
+    const active = slideIndex === safeIndex;
+    if (slide.type === 'video') {
+      return (
+        <View style={styles.slideFill}>
+          {active ? (
+            Platform.OS === 'web' ? (
+              createElement('video', {
+                src: slide.uri,
+                controls: true,
+                playsInline: true,
+                preload: 'metadata',
+                style: { width: '100%', height: '100%', backgroundColor: '#111' },
+              })
+            ) : (
+              <ProductNativeVideo uri={slide.uri} />
+            )
+          ) : (
+            <View style={styles.videoIdle}>
+              <MaterialIcons name="play-arrow" size={36} color="#fff" />
+            </View>
+          )}
+          {slides.length > 1 ? <VideoSwipeLayer onSwipe={go} /> : null}
+        </View>
+      );
+    }
+    return (
+      <Image
+        source={{ uri: slide.uri }}
+        style={styles.image}
+        contentFit="cover"
+        transition={200}
+      />
+    );
   }
 
   const frameStyle = height ? { height } : { aspectRatio: 1 as const };
+  const webMouseHandlers =
+    Platform.OS === 'web' && slides.length > 1
+      ? {
+          onPointerDown: (event: {
+            nativeEvent: { pointerType?: string; clientX: number; clientY: number };
+          }) => {
+            if (event.nativeEvent.pointerType && event.nativeEvent.pointerType !== 'mouse') return;
+            mouseDrag.current = {
+              active: true,
+              x: event.nativeEvent.clientX,
+              y: event.nativeEvent.clientY,
+            };
+          },
+          onPointerUp: (event: {
+            nativeEvent: { pointerType?: string; clientX: number; clientY: number };
+          }) => {
+            if (!mouseDrag.current.active) return;
+            mouseDrag.current.active = false;
+            const dx = event.nativeEvent.clientX - mouseDrag.current.x;
+            const dy = event.nativeEvent.clientY - mouseDrag.current.y;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+              go(dx < 0 ? 1 : -1);
+            }
+          },
+        }
+      : {};
 
   return (
     <View>
-      <View style={[styles.hero, frameStyle]}>
-        {current?.type === 'video' ? (
-          Platform.OS === 'web' ? (
-            createElement('video', {
-              src: current.uri,
-              controls: true,
-              playsInline: true,
-              preload: 'metadata',
-              style: { width: '100%', height: '100%', backgroundColor: '#111' },
-            })
-          ) : (
-            <ProductNativeVideo uri={current.uri} />
-          )
-        ) : (
-          <Image
-            source={{ uri: current?.uri }}
-            style={styles.image}
-            contentFit="cover"
-            transition={200}
-          />
-        )}
+      <View
+        style={[styles.hero, frameStyle]}
+        onLayout={(event) => {
+          const next = Math.round(event.nativeEvent.layout.width);
+          if (next && next !== frameW) setFrameW(next);
+        }}
+        {...webMouseHandlers}>
+        {frameW > 0 ? (
+          <ScrollView
+            ref={pagerRef}
+            horizontal
+            pagingEnabled
+            nestedScrollEnabled
+            directionalLockEnabled
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={settlePager}
+            onScrollEndDrag={settlePager}
+            scrollEventThrottle={16}
+            style={{ width: frameW, height: '100%' }}>
+            {slides.map((slide, slideIndex) => (
+              <View
+                key={`${slide.type}-${slide.uri}-${slideIndex}`}
+                style={{ width: frameW, height: '100%' }}>
+                {renderSlide(slide, slideIndex)}
+              </View>
+            ))}
+          </ScrollView>
+        ) : current ? (
+          renderSlide(current, safeIndex)
+        ) : null}
         {sku.ribbon ? <ProductRibbonBadge ribbon={sku.ribbon} /> : null}
         {slides.length > 1 ? (
           <>
@@ -94,7 +224,7 @@ export function ProductMediaGallery({
           {slides.map((slide, i) => (
             <Pressable
               key={`${slide.type}-${slide.uri}-${i}`}
-              onPress={() => setIndex(i)}
+              onPress={() => scrollToIndex(i)}
               style={[styles.thumb, i === safeIndex ? styles.thumbOn : null]}>
               {slide.type === 'video' ? (
                 <View style={styles.videoThumb}>
@@ -118,7 +248,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#eee',
     overflow: 'hidden',
   },
+  slideFill: { width: '100%', height: '100%' },
   image: { width: '100%', height: '100%' },
+  videoIdle: {
+    flex: 1,
+    backgroundColor: '#111',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoSwipeHit: { flex: 1 },
+  videoControlsGap: { height: 56 },
   arrow: {
     position: 'absolute',
     top: '50%',
