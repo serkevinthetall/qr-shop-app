@@ -759,7 +759,6 @@ const styles = StyleSheet.create({
   },
   imageWrap: {
     width: '100%',
-    aspectRatio: 1,
     borderRadius: 20,
     overflow: 'hidden',
   },

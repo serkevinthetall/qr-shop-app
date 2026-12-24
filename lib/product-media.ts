@@ -46,8 +46,13 @@ export function productMediaSlides(
       : variantPhoto
         ? [variantPhoto]
         : [];
-  const slides: ProductMediaSlide[] = images.map((uri) => ({ type: 'image', uri }));
-  const video = clean(sku.video_url);
+  const slides: ProductMediaSlide[] = [];
+  const video =
+    clean(sku.video_url) ||
+    clean(original?.video_url) ||
+    family.map((row) => clean(row.video_url)).find(Boolean) ||
+    '';
   if (video) slides.push({ type: 'video', uri: video });
+  slides.push(...images.map((uri) => ({ type: 'image' as const, uri })));
   return slides;
 }

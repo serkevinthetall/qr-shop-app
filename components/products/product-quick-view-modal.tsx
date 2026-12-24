@@ -16,7 +16,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 
 import { ProductFoodInfoSheet } from '@/components/product-food-info-sheet';
 import { ProductListItem } from '@/components/products/product-card';
-import { ProductRibbonBadge } from '@/components/products/product-ribbon';
+import { ProductMediaGallery } from '@/components/products/product-media-gallery';
 import { QuantityStepper } from '@/components/quantity-stepper';
 import { useAuth } from '@/contexts/auth-context';
 import { useCart } from '@/contexts/cart-context';
@@ -313,14 +313,11 @@ export function ProductQuickViewModal({
           ]}
           pointerEvents="auto">
           <View style={[styles.imageWrap, { backgroundColor: colors.inputBg }]}>
-            <ExpoImage
-              source={{ uri: getProductImageUri(sku) }}
-              style={styles.imageFill}
-              contentFit="contain"
-              contentPosition="center"
-              transition={150}
+            <ProductMediaGallery
+              sku={sku}
+              siblings={siblings.length ? siblings : [sku]}
+              height={280}
             />
-            {sku.ribbon ? <ProductRibbonBadge ribbon={sku.ribbon} /> : null}
             <View style={styles.imageActions} pointerEvents="box-none">
               <Pressable
                 accessibilityRole="button"
@@ -744,7 +741,6 @@ const styles = StyleSheet.create({
    */
   imageWrap: {
     width: '100%',
-    height: 280,
     overflow: 'hidden',
     position: 'relative',
   },
