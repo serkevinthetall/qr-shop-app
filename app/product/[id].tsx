@@ -115,6 +115,7 @@ export default function ProductDetailScreen() {
   const [product, setProduct] = useState<Product | null>(() => getProductPreview(productId));
   const [siblings, setSiblings] = useState<Product[]>([]);
   const [selectedSkuId, setSelectedSkuId] = useState(productId);
+  const [variantPicked, setVariantPicked] = useState(false);
   const [similar, setSimilar] = useState<Product[]>([]);
   const [similarLoading, setSimilarLoading] = useState(false);
   const [detailsLoaded, setDetailsLoaded] = useState(false);
@@ -141,6 +142,7 @@ export default function ProductDetailScreen() {
       return;
     }
     setSelectedSkuId(product.id);
+    setVariantPicked(false);
     setSiblings([product]);
     let cancelled = false;
     void fetchVariantSiblings(product, token).then((rows) => {
@@ -436,7 +438,10 @@ export default function ProductDetailScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag">
           <View style={[styles.imageWrap, { backgroundColor: colors.inputBg }]}>
-            <ProductMediaGallery sku={sku} siblings={siblings} />
+            <ProductMediaGallery
+              sku={variantPicked ? sku : siblings[0] ?? sku}
+              siblings={siblings}
+            />
           </View>
 
           <Text style={[styles.title, { color: colors.text, fontSize: fs(22), lineHeight: lh(22) }]}>
@@ -474,6 +479,7 @@ export default function ProductDetailScreen() {
                       key={s.id}
                       onPress={() => {
                         hapticLight();
+                        setVariantPicked(true);
                         setSelectedSkuId(s.id);
                         setQuantity(1);
                       }}

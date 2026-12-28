@@ -77,6 +77,7 @@ export function ProductQuickViewModal({
   const [similar, setSimilar] = useState<Product[]>([]);
   const [siblings, setSiblings] = useState<Product[]>([]);
   const [selectedSkuId, setSelectedSkuId] = useState('');
+  const [variantPicked, setVariantPicked] = useState(false);
   const [shopLogoUrl, setShopLogoUrl] = useState('');
   const similarGenRef = useRef(0);
 
@@ -85,6 +86,7 @@ export function ProductQuickViewModal({
     setQty(1);
     setJustAdded(false);
     setSelectedSkuId(product.id);
+    setVariantPicked(false);
     setSiblings([product]);
     let cancelled = false;
     void fetchVariantSiblings(product, token).then((rows) => {
@@ -314,7 +316,7 @@ export function ProductQuickViewModal({
           pointerEvents="auto">
           <View style={[styles.imageWrap, { backgroundColor: colors.inputBg }]}>
             <ProductMediaGallery
-              sku={sku}
+              sku={variantPicked ? sku : siblings[0] ?? sku}
               siblings={siblings.length ? siblings : [sku]}
               height={280}
             />
@@ -475,6 +477,7 @@ export function ProductQuickViewModal({
                         onPress={() => {
                           if (oos) return;
                           hapticLight();
+                          setVariantPicked(true);
                           setSelectedSkuId(s.id);
                           setQty(1);
                         }}

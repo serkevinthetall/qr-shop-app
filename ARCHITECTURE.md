@@ -8,11 +8,11 @@ Copies of this file live in every app repo so each project stays aligned:
 
 | Repo | Local folder |
 |------|----------------|
-| QR App | `/Users/qrmyanmar/Desktop/QR App/qr-app` |
-| Marketplace | `QR Shop Marketplace UI Design` |
-| Merchant | `QR Shop Merchant UI Design` |
-| Admin | `QR Shop Admin UI Design` |
-| Platform API | `QR Shop Platform API` |
+| QR App | `/Users/qrmyanmar/Desktop/QR Shop Eco/qr-shop-app/qr-app` |
+| Marketplace | `qr-shop-marketplace` |
+| Merchant | `qr-shop-merchant` |
+| Admin | `qr-shop-admin` |
+| Platform API | `qr-shop-platform-api` |
 
 ## Product
 
@@ -121,6 +121,7 @@ Old production stays compatible.
 - Cover stays on `Product.imageUrl`.
 - Main product: up to 5 photos in `galleryJson` / `imageUrls`, plus 1 video in `videoUrl`.
 - Each variant has one photo on that SKU.
+- Buyer PDP: open the product or choose the main variant to see the main photos; choose another variant to see only that variant photo.
 - Old apps that only read `imageUrl` keep working.
 - Old solo photo becomes main photo 1.
 - Family shared cover is main photo 1.
@@ -146,6 +147,16 @@ Uploads live on Hostinger disk (`UPLOAD_DIR`) and are served from `/uploads`. Pe
 - Buy X Get Y / Buy 1 Get 1 is always On
 - Deals: none, % off, Ks off, Buy X Get Y
 - Out of stock hides the SKU unless `sellWhenOutOfStock` is On
+
+## Stock counting
+
+`Product.stockCountStarted` is Off by default.
+
+- Merchant product detail **Start counting** turns it On.
+- Turning On writes the current stock as the first IN when stock > 0.
+- After counting is On, product Save stock changes and Inventory `+` / `−` write IN/OUT for the difference. Product Save asks to confirm a stock change.
+- Order and POS OUT stay automatic whether counting is On or Off.
+- Cancel restore writes IN when that order already logged OUT.
 
 ## Delivery
 
