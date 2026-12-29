@@ -2,7 +2,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
-import { formatVoiceDuration } from '@/lib/voice-recorder';
+import { formatVoiceDuration, resolveVoicePlaybackUri } from '@/lib/voice-recorder';
 
 type NativePlayer = {
   play: () => void;
@@ -45,9 +45,10 @@ export function VoiceMessage({
       setPlaying(false);
       return;
     }
+    const playUri = await resolveVoicePlaybackUri(url);
     if (Platform.OS === 'web') {
-      if (!webAudio.current) {
-        const audio = new Audio(url);
+      if (!webAudio.current || webAudio.current.src !== playUri) {
+        const audio = new Audio(playUri);
         audio.onended = () => setPlaying(false);
         webAudio.current = audio;
       }
@@ -58,7 +59,7 @@ export function VoiceMessage({
     const audio = await import('expo-audio');
     await audio.setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
     if (!nativePlayer.current) {
-      nativePlayer.current = audio.createAudioPlayer({ uri: url });
+      nativePlayer.current = audio.createAudioPlayer({ uri: playUri });
     }
     nativePlayer.current.seekTo(0);
     nativePlayer.current.play();
