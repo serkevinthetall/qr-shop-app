@@ -15,6 +15,8 @@ export type ChatMessage = {
   productName?: string | null;
   productImageUrl?: string | null;
   productPriceLabel?: string | null;
+  audioUrl?: string | null;
+  audioDurationMs?: number | null;
   createdAt: string;
   read?: boolean;
 };
@@ -78,6 +80,8 @@ export async function sendChatMessage(
     productName?: string;
     productImageUrl?: string;
     productPriceLabel?: string;
+    audioUrl?: string;
+    audioDurationMs?: number;
     channel?: 'app' | 'website';
   },
 ) {

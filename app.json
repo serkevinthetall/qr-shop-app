@@ -23,7 +23,8 @@
         "UIBackgroundModes": [
           "remote-notification"
         ],
-        "NSPhotoLibraryUsageDescription": "Allow QR App to access your photos to upload payment screenshots."
+        "NSPhotoLibraryUsageDescription": "Allow QR App to access your photos to upload payment screenshots.",
+        "NSMicrophoneUsageDescription": "Record a voice message in shop chat."
       },
       "buildNumber": "41"
     },
@@ -43,7 +44,8 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE",
-        "android.permission.READ_MEDIA_IMAGES"
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -117,7 +119,14 @@
       "expo-status-bar",
       "expo-web-browser",
       "expo-video",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow QR App to record voice messages.",
+          "enableBackgroundPlayback": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

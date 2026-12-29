@@ -104,3 +104,55 @@ export async function uploadPaymentSlip(
   }
   return url;
 }
+
+/** Buyer chat voice note → Platform `/api/uploads?kind=chat-audio`. */
+export async function uploadChatAudio(
+  token: string,
+  clip: { uri: string; blob?: Blob; mime: string; filename: string },
+): Promise<string> {
+  const form = new FormData();
+  if (Platform.OS === 'web') {
+    const blob = clip.blob || (await fetch(clip.uri).then((res) => res.blob()));
+    if (!blob) {
+      throw new Error('Could not read voice recording');
+    }
+    form.append('file', blob, clip.filename);
+  } else {
+    const blobRes = await fetch(clip.uri);
+    if (!blobRes.ok) {
+      throw new Error('Could not read voice recording');
+    }
+    const blob = await blobRes.blob();
+    form.append('file', blob, clip.filename);
+  }
+
+  const res = await fetch(
+    `${getApiBaseUrl()}/api/uploads?kind=${encodeURIComponent('chat-audio')}`,
+    {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: form,
+    },
+  );
+
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    throw new Error(`Upload failed (${res.status})`);
+  }
+
+  if (!res.ok) {
+    throw new Error(platformErrorMessage(json, `Upload failed (${res.status})`));
+  }
+
+  const data = unwrapPlatformData<{ url?: string; path?: string }>(json);
+  const url = String(data?.url || data?.path || '').trim();
+  if (!url) {
+    throw new Error('Upload succeeded but no file URL was returned.');
+  }
+  return url;
+}

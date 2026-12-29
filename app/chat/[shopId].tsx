@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LiquidSurface } from '@/components/liquid-surface';
 import { SafeKeyboardAvoidingView } from '@/components/safe-keyboard-avoiding-view';
+import { VoiceMessage } from '@/components/voice-message';
 import { inputCaretProps } from '@/constants/text-input';
 import { useAuth } from '@/contexts/auth-context';
 import { useChat } from '@/contexts/chat-context';
@@ -36,6 +37,14 @@ import {
   takePendingChatProduct,
 } from '@/services/chat-pending';
 import { fetchProductsForShop } from '@/services/product-api';
+import { uploadChatAudio } from '@/services/upload-api';
+import {
+  formatVoiceDuration,
+  MAX_VOICE_MS,
+  startVoiceRecording,
+  type VoiceClip,
+  type VoiceSession,
+} from '@/lib/voice-recorder';
 import { rememberProductPreview } from '@/services/product-preview-cache';
 import type { Product } from '@/types/product';
 import {
@@ -113,6 +122,12 @@ export default function ChatThreadScreen() {
   const [attached, setAttached] = useState<PendingChatProduct | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const sessionRef = useRef<VoiceSession | null>(null);
+  const startedAtRef = useRef(0);
+  const sendingRef = useRef(false);
+  sendingRef.current = sending;
   const [error, setError] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState('');
@@ -246,7 +261,80 @@ export default function ChatThreadScreen() {
 
   const titleColor = liquid && !isDark ? '#111827' : colors.text;
   const iconColor = liquid && !isDark ? '#111827' : colors.text;
+  const cancelRecording = () => {
+    sessionRef.current?.cancel();
+    sessionRef.current = null;
+    setRecording(false);
+    setElapsedMs(0);
+  };
+
+  const sendVoice = async (clip: VoiceClip) => {
+    if (!token || !shopId || sendingRef.current) return;
+    setSending(true);
+    try {
+      const audioUrl = await uploadChatAudio(token, clip);
+      await sendChatMessage(token, shopId, {
+        text: '',
+        audioUrl,
+        audioDurationMs: clip.durationMs,
+        channel: 'app',
+      });
+      await reload();
+    } catch (err) {
+      const message = getUserFacingError(err, t('messages.voiceFailed'), t);
+      if (message) setError(message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const finishRecording = async () => {
+    const session = sessionRef.current;
+    if (!session || sendingRef.current) return;
+    sessionRef.current = null;
+    setRecording(false);
+    setElapsedMs(0);
+    try {
+      const clip = await session.stop();
+      await sendVoice(clip);
+    } catch (err) {
+      const message = getUserFacingError(err, t('messages.voiceFailed'), t);
+      if (message) setError(message);
+    }
+  };
+
+  const startRecording = async () => {
+    if (sending || recording) return;
+    try {
+      const session = await startVoiceRecording();
+      sessionRef.current = session;
+      startedAtRef.current = Date.now();
+      setElapsedMs(0);
+      setRecording(true);
+    } catch (err) {
+      const message = getUserFacingError(err, t('messages.micDenied'), t);
+      if (message) setError(message);
+    }
+  };
+
+  useEffect(() => {
+    if (!recording) return;
+    const id = setInterval(() => {
+      const next = Date.now() - startedAtRef.current;
+      setElapsedMs(next);
+      if (next >= MAX_VOICE_MS) void finishRecording();
+    }, 200);
+    return () => clearInterval(id);
+  }, [recording]);
+
+  useEffect(() => {
+    return () => {
+      sessionRef.current?.cancel();
+    };
+  }, []);
+
   const canSend = Boolean(draft.trim() || attached) && !sending;
+  const showSend = canSend || recording;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -331,6 +419,7 @@ export default function ChatThreadScreen() {
             // Hide merchant-only "Shared: …" captions; buyer ask-about text stays.
             const showText =
               Boolean(rawText) && !(hasProduct && isMerchantShareCaption(rawText));
+            const hasVoice = Boolean(item.audioUrl);
             return (
               <View style={[styles.bubbleRow, mine ? styles.bubbleRowMine : styles.bubbleRowTheirs]}>
                 <View
@@ -399,6 +488,15 @@ export default function ChatThreadScreen() {
                       />
                     </Pressable>
                   ) : null}
+                  {hasVoice && item.audioUrl ? (
+                    <VoiceMessage
+                      url={item.audioUrl}
+                      durationMs={item.audioDurationMs}
+                      mine={mine}
+                      playLabel={t('messages.playVoice')}
+                      pauseLabel={t('messages.pauseVoice')}
+                    />
+                  ) : null}
                   {showText ? (
                     <Text
                       style={{
@@ -465,45 +563,94 @@ export default function ChatThreadScreen() {
         ]}>
         <Pressable
           onPress={() => {
+            if (recording) {
+              cancelRecording();
+              return;
+            }
             void openPicker();
           }}
           style={[
             styles.attachBtn,
             { backgroundColor: colors.primaryMuted },
           ]}
-          accessibilityLabel={t('messages.attachProduct')}>
-          <MaterialIcons name="add" size={24} color={colors.primary} />
+          accessibilityLabel={recording ? t('messages.cancelVoice') : t('messages.attachProduct')}>
+          <MaterialIcons
+            name={recording ? 'close' : 'add'}
+            size={24}
+            color={recording ? colors.danger : colors.primary}
+          />
         </Pressable>
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          placeholder={t('messages.placeholder')}
-          placeholderTextColor={colors.textMuted}
-          style={[
-            styles.input,
-            {
-              color: colors.text,
-              backgroundColor: liquid ? liquidGlassFill(isDark) : colors.inputBg,
-              borderColor: cardBorder,
-              fontSize: fs(15),
-            },
-          ]}
-          multiline
-          {...inputCaretProps(isDark)}
-        />
+        {recording ? (
+          <View
+            style={[
+              styles.input,
+              {
+                backgroundColor: liquid ? liquidGlassFill(isDark) : colors.inputBg,
+                borderColor: cardBorder,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+              },
+            ]}>
+            <View
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: '#dc2626',
+              }}
+            />
+            <Text style={{ color: colors.text, fontSize: fs(15) }}>
+              {t('messages.recording')} {formatVoiceDuration(elapsedMs)}
+            </Text>
+          </View>
+        ) : (
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={t('messages.placeholder')}
+            placeholderTextColor={colors.textMuted}
+            style={[
+              styles.input,
+              {
+                color: colors.text,
+                backgroundColor: liquid ? liquidGlassFill(isDark) : colors.inputBg,
+                borderColor: cardBorder,
+                fontSize: fs(15),
+              },
+            ]}
+            multiline
+            {...inputCaretProps(isDark)}
+          />
+        )}
         <Pressable
           onPress={() => {
-            void send();
+            if (recording) {
+              void finishRecording();
+              return;
+            }
+            if (canSend) {
+              void send();
+              return;
+            }
+            void startRecording();
           }}
-          disabled={!canSend}
+          disabled={sending}
+          accessibilityLabel={
+            recording
+              ? t('messages.sendVoice')
+              : showSend
+                ? t('messages.send')
+                : t('messages.recordVoice')
+          }
           style={[
             styles.sendBtn,
-            { backgroundColor: canSend ? colors.primary : colors.border },
+            { backgroundColor: colors.primary, opacity: sending ? 0.5 : 1 },
           ]}>
           {sending ? (
             <ActivityIndicator color={colors.onPrimary} size="small" />
           ) : (
-            <MaterialIcons name="send" size={20} color={colors.onPrimary} />
+            <MaterialIcons name={showSend ? 'send' : 'mic'} size={20} color={colors.onPrimary} />
           )}
         </Pressable>
       </View>
