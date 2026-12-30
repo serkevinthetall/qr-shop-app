@@ -1,8 +1,10 @@
 import { apiRequest } from '@/services/api-client';
 import { throwIfUnauthorized } from '@/services/auth-error';
 import { getApiFallbackMessage } from '@/services/network-error';
+import { getApiBaseUrl } from '@/constants/api';
 import {
   platformErrorMessage,
+  resolvePlatformMediaUrl,
   unwrapPlatformData,
 } from '@/services/platform-envelope';
 
@@ -43,6 +45,27 @@ function throwChatError(data: unknown, fallback: string): never {
   throw new Error(platformErrorMessage(data, fallback));
 }
 
+function resolveChatMedia(thread: ChatThread): ChatThread {
+  const base = getApiBaseUrl();
+  return {
+    ...thread,
+    shopLogoUrl: thread.shopLogoUrl
+      ? resolvePlatformMediaUrl(base, thread.shopLogoUrl)
+      : thread.shopLogoUrl,
+    messages: Array.isArray(thread.messages)
+      ? thread.messages.map((message) => ({
+          ...message,
+          productImageUrl: message.productImageUrl
+            ? resolvePlatformMediaUrl(base, message.productImageUrl)
+            : message.productImageUrl,
+          audioUrl: message.audioUrl
+            ? resolvePlatformMediaUrl(base, message.audioUrl)
+            : message.audioUrl,
+        }))
+      : thread.messages,
+  };
+}
+
 export async function fetchChatThreads(token: string) {
   const { response, data } = await apiRequest<unknown>('/api/chat/threads', {
     token,
@@ -52,7 +75,7 @@ export async function fetchChatThreads(token: string) {
     throwChatError(data, getApiFallbackMessage('generic'));
   }
   const rows = unwrapPlatformData<ChatThread[]>(data);
-  return Array.isArray(rows) ? rows : [];
+  return Array.isArray(rows) ? rows.map(resolveChatMedia) : [];
 }
 
 export async function openChatWithShop(token: string, shopId: string) {
@@ -68,7 +91,7 @@ export async function openChatWithShop(token: string, shopId: string) {
   if (!thread?.id) {
     throw new Error(getApiFallbackMessage('generic'));
   }
-  return thread;
+  return resolveChatMedia(thread);
 }
 
 export async function sendChatMessage(
@@ -97,7 +120,14 @@ export async function sendChatMessage(
   if (!response.ok) {
     throwChatError(data, getApiFallbackMessage('generic'));
   }
-  return unwrapPlatformData<{ threadId: string; message: ChatMessage }>(data);
+  const payload = unwrapPlatformData<{ threadId: string; message: ChatMessage }>(data);
+  if (!payload?.message) return payload;
+  const resolved = resolveChatMedia({
+    id: payload.threadId,
+    shopId: '',
+    messages: [payload.message],
+  });
+  return { ...payload, message: resolved.messages?.[0] || payload.message };
 }
 
 export async function deleteChatThread(token: string, threadId: string) {

@@ -1,13 +1,38 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
-const primary = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
-const fallback = process.env.EXPO_PUBLIC_API_FALLBACK_URL?.replace(/\/$/, '') || '';
+const configuredPrimary = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
+const configuredFallback = process.env.EXPO_PUBLIC_API_FALLBACK_URL?.replace(/\/$/, '') || '';
 
-if (!primary) {
+if (!configuredPrimary) {
   throw new Error(
     'Missing EXPO_PUBLIC_API_BASE_URL. Copy .env.example to .env and set your API URL.',
   );
 }
+
+/**
+ * Physical Expo Go cannot reach localhost on the Mac.
+ * Reuse the Metro LAN host the same way Merchant does.
+ */
+function deviceReachableBase(url: string) {
+  if (!url || Platform.OS === 'web') return url;
+  const isLoopback = /:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(url);
+  if (!isLoopback) return url;
+  const hostUri = Constants.expoConfig?.hostUri || '';
+  const host = String(hostUri)
+    .replace(/^[a-z]+:\/\//i, '')
+    .split('/')[0]
+    .split(':')[0]
+    .trim();
+  if (!host || host === 'localhost' || host === '127.0.0.1') {
+    return url;
+  }
+  return url.replace('://localhost', `://${host}`).replace('://127.0.0.1', `://${host}`);
+}
+
+const primary = deviceReachableBase(configuredPrimary);
+const fallback = deviceReachableBase(configuredFallback);
 
 /** Primary API — QR Shop Platform API. */
 export const API_BASE_URL = primary;
@@ -62,8 +87,9 @@ export function hydratePreferredApiBase() {
           /\/$/,
           '',
         );
-        if (stored && isKnownBase(stored)) {
-          preferredBaseUrl = stored;
+        const reachable = deviceReachableBase(stored);
+        if (reachable && isKnownBase(reachable)) {
+          preferredBaseUrl = reachable;
         }
       } catch {
         // keep default primary

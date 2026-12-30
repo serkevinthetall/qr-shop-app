@@ -2,7 +2,7 @@
   "expo": {
     "name": "QR Shop",
     "slug": "qr-shop-app",
-    "version": "1.4.13",
+    "version": "1.4.15",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "qrapp",
@@ -26,11 +26,11 @@
         "NSPhotoLibraryUsageDescription": "Allow QR App to access your photos to upload payment screenshots.",
         "NSMicrophoneUsageDescription": "Record a voice message in shop chat."
       },
-      "buildNumber": "41"
+      "buildNumber": "43"
     },
     "android": {
       "package": "com.qrshop.myanmar",
-      "versionCode": 41,
+      "versionCode": 43,
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.qrshop.myanmar",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
@@ -44,8 +44,13 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE",
-        "android.permission.READ_MEDIA_IMAGES",
         "android.permission.RECORD_AUDIO"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
       ]
     },
     "web": {

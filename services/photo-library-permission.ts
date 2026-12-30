@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
  * Skips when already granted/denied so checkout upload is not the first prompt.
  */
 export async function ensurePhotoLibraryPermissionAtLaunch(): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS !== 'ios') return;
   try {
     const current = await ImagePicker.getMediaLibraryPermissionsAsync();
     if (current.granted) return;

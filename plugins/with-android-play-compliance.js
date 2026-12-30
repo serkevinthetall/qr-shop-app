@@ -57,12 +57,32 @@ function clearScreenOrientation(activity) {
  * screens are not stuck in forced portrait. Also override ML Kit's locked
  * barcode activity when that dependency is present in the merged manifest.
  */
+const BLOCKED_MEDIA_PERMISSIONS = [
+  'android.permission.READ_MEDIA_IMAGES',
+  'android.permission.READ_MEDIA_VIDEO',
+  'android.permission.READ_MEDIA_AUDIO',
+  'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+];
+
+function stripBroadMediaPermissions(manifest) {
+  const permissions = manifest['uses-permission'];
+  if (!Array.isArray(permissions)) {
+    return;
+  }
+
+  manifest['uses-permission'] = permissions.filter((permission) => {
+    const name = permission?.$?.['android:name'];
+    return !BLOCKED_MEDIA_PERMISSIONS.includes(name);
+  });
+}
+
 function withAndroidPlayCompliance(config) {
   config = withAndroidReleaseMinify(config);
 
   return withAndroidManifest(config, (cfg) => {
     const manifest = cfg.modResults.manifest;
     ensureToolsNamespace(manifest);
+    stripBroadMediaPermissions(manifest);
 
     const application = manifest.application?.[0];
     if (!application) {
@@ -108,5 +128,5 @@ function withAndroidPlayCompliance(config) {
 module.exports = createRunOncePlugin(
   withAndroidPlayCompliance,
   'with-android-play-compliance',
-  '1.0.1',
+  '1.0.2',
 );

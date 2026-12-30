@@ -103,7 +103,9 @@ export function trimSilence(pcm: Int16Array, sampleRate = VOICE_SAMPLE_RATE): In
   }
   const sorted = [...rms].sort((a, b) => a - b);
   const noise = sorted[Math.floor(sorted.length * 0.2)] || 0;
-  const threshold = Math.max(0.012, noise * 3.2);
+  // Phone speech is often quiet. A high floor treated real words as silence
+  // and cut a 4s hold down to about 2s after upload.
+  const threshold = Math.max(0.0035, noise * 2.2);
   let first = rms.findIndex((value) => value >= threshold);
   let last = -1;
   for (let i = rms.length - 1; i >= 0; i -= 1) {
@@ -113,12 +115,16 @@ export function trimSilence(pcm: Int16Array, sampleRate = VOICE_SAMPLE_RATE): In
     }
   }
   if (first < 0 || last < first) return pcm;
-  const pad = Math.round(sampleRate * 0.14);
+  const pad = Math.round(sampleRate * 0.2);
   const start = Math.max(0, first * window - pad);
   const end = Math.min(pcm.length, (last + 1) * window + pad);
   if (end - start < sampleRate * 0.2) return pcm;
   if (start === 0 && end === pcm.length) return pcm;
-  return pcm.subarray(start, end);
+  const trimmed = pcm.subarray(start, end);
+  // Keep the recorded length unless we are only dropping a short silent head/tail.
+  if (pcm.length - trimmed.length < sampleRate * 0.45) return pcm;
+  if (trimmed.length < pcm.length * 0.8) return pcm;
+  return trimmed;
 }
 
 function pcmBuffer(frame: Int16Array): Buffer {

@@ -14,8 +14,59 @@ import {
   resampleMono,
   VOICE_SAMPLE_RATE,
 } from "@/lib/voice-opus";
+import { getApiBaseUrl } from "@/constants/api";
+import { resolvePlatformMediaUrl } from "@/services/platform-envelope";
 
 export const MAX_VOICE_MS = 60_000;
+const playbackUriCache = new Map<string, string>();
+
+function waitMs(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function nativeFileUri(uri: string): string {
+  const raw = String(uri || "").trim();
+  if (!raw) return raw;
+  if (/^(file|content|https?|blob|data):/i.test(raw)) return raw;
+  return raw.startsWith("/") ? `file://${raw}` : raw;
+}
+
+async function writeNativeFileBytes(file: Record<string, any>, bytes: Uint8Array) {
+  if (typeof file.writeSync === "function") {
+    file.writeSync(bytes);
+  } else {
+    const written = file.write(bytes);
+    if (written && typeof written.then === "function") await written;
+  }
+  const size = Number(file.size);
+  if (file.exists === false || (Number.isFinite(size) && size > 0 && size < bytes.length)) {
+    throw new Error("Could not save voice recording");
+  }
+}
+
+async function applyVoiceAudioMode(recording: boolean): Promise<void> {
+  if (Platform.OS === "web") return;
+  const audio = await import("expo-audio");
+  const mode = {
+    playsInSilentMode: true,
+    allowsRecording: recording,
+    interruptionMode: (recording ? "mixWithOthers" : "doNotMix") as "mixWithOthers" | "doNotMix",
+    shouldRouteThroughEarpiece: false,
+  };
+  // PCM recording leaves iOS in `.record`, which cannot play to the speaker.
+  // Always drop that session, then switch mode and turn audio back on.
+  try {
+    try {
+      await audio.setIsAudioActiveAsync(false);
+    } catch {
+      /* session may already be inactive */
+    }
+    await waitMs(100);
+    await audio.setAudioModeAsync(mode);
+  } finally {
+    await audio.setIsAudioActiveAsync(true);
+  }
+}
 
 export type VoiceClip = {
   uri: string;
@@ -53,6 +104,7 @@ function base64ToBytes(value: string): Uint8Array {
 async function readUriBytes(uri: string): Promise<Uint8Array> {
   if (Platform.OS === "web" || uri.startsWith("blob:") || uri.startsWith("http")) {
     const res = await fetch(uri);
+    if (!res.ok) throw new Error("Could not load voice message.");
     return new Uint8Array(await res.arrayBuffer());
   }
   try {
@@ -69,6 +121,7 @@ async function readUriBytes(uri: string): Promise<Uint8Array> {
     /* fall through */
   }
   const res = await fetch(uri);
+  if (!res.ok) throw new Error("Could not load voice message.");
   return new Uint8Array(await res.arrayBuffer());
 }
 
@@ -81,9 +134,9 @@ async function writeCacheBytes(filename: string, bytes: Uint8Array, mime: string
     const fs = (await import("expo-file-system")) as Record<string, any>;
     if (fs.File && fs.Paths?.cache) {
       const file = new fs.File(fs.Paths.cache, filename);
-      if (!file.exists) file.create();
-      await file.write(bytes);
-      return file.uri;
+      if (!file.exists) file.create({ intermediates: true, overwrite: true });
+      await writeNativeFileBytes(file, bytes);
+      return nativeFileUri(file.uri);
     }
     if (fs.cacheDirectory && typeof fs.writeAsStringAsync === "function") {
       const uri = `${fs.cacheDirectory}${filename}`;
@@ -97,6 +150,7 @@ async function writeCacheBytes(filename: string, bytes: Uint8Array, mime: string
 }
 
 async function clipFromPcm(pcm: Int16Array, sampleRate: number): Promise<VoiceClip> {
+  if (!pcm.length) throw new Error('Voice message was empty.');
   try {
     const compressed = await compressPcmToVoiceClip(pcm, sampleRate);
     const uri = await writeCacheBytes(compressed.filename, compressed.bytes, compressed.mime);
@@ -130,6 +184,40 @@ function concatInt16(chunks: Int16Array[]): Int16Array {
     offset += chunk.length;
   }
   return out;
+}
+
+function pcmFromStreamBuffer(data: ArrayBuffer | ArrayBufferView): Int16Array {
+  if (data instanceof Int16Array) return new Int16Array(data);
+  if (ArrayBuffer.isView(data)) {
+    const view = data as ArrayBufferView;
+    return new Int16Array(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength));
+  }
+  return new Int16Array(data.slice(0));
+}
+
+function snapSampleRate(value: number): number {
+  const candidates = [8000, 16000, 22050, 24000, 32000, 44100, 48000];
+  return candidates.reduce((best, rate) =>
+    Math.abs(rate - value) < Math.abs(best - value) ? rate : best,
+  );
+}
+
+function resolveCapturedSampleRate(
+  sampleCount: number,
+  channels: number,
+  elapsedMs: number,
+  reportedRate: number,
+): number {
+  const reported = snapSampleRate(reportedRate || VOICE_SAMPLE_RATE);
+  const elapsed = elapsedMs / 1000;
+  if (!(elapsed >= 0.35) || sampleCount <= 0) return reported;
+  const inferred = sampleCount / Math.max(1, channels) / elapsed;
+  const snapped = snapSampleRate(inferred);
+  const reportedSeconds = sampleCount / Math.max(1, channels) / reported;
+  if (reportedSeconds < elapsed * 0.72 || reportedSeconds > elapsed * 1.35) {
+    return snapped >= 16000 ? snapped : reported;
+  }
+  return reported;
 }
 
 async function startWebRecording(): Promise<VoiceSession> {
@@ -283,10 +371,7 @@ async function startNativePcmRecording(): Promise<VoiceSession> {
   if (!perm.granted) {
     throw new Error("Microphone permission is required for voice messages.");
   }
-  await audio.setAudioModeAsync({
-    playsInSilentMode: true,
-    allowsRecording: true,
-  });
+  await applyVoiceAudioMode(true);
   const StreamCtor = (audio as { AudioModule?: { AudioStream?: new (opts: {
     sampleRate: number;
     channels: number;
@@ -307,37 +392,52 @@ async function startNativePcmRecording(): Promise<VoiceSession> {
   });
   const chunks: Int16Array[] = [];
   let captured = 0;
+  let capturedRate = VOICE_SAMPLE_RATE;
+  let capturedChannels = 1;
   const startedAt = Date.now();
   const sub = stream.addListener("audioStreamBuffer", (buffer) => {
     const rate = buffer.sampleRate || stream.sampleRate || VOICE_SAMPLE_RATE;
     const channels = buffer.channels || 1;
+    capturedRate = rate;
+    capturedChannels = channels;
     const maxSamples = Math.round((rate * MAX_VOICE_MS) / 1000) * channels;
     if (captured >= maxSamples) return;
-    const pcm = new Int16Array(buffer.data.slice(0));
+    const pcm = pcmFromStreamBuffer(buffer.data);
     chunks.push(pcm);
     captured += pcm.length;
   });
   await stream.start();
 
-  const finish = () => {
+  const finish = async () => {
     sub.remove();
     try {
       stream.stop();
     } catch {
       /* already stopped */
     }
+    try {
+      await prepareVoicePlayback();
+    } catch {
+      /* playback mode is retried on the next play tap */
+    }
   };
 
   return {
     cancel() {
-      finish();
+      void finish();
     },
     async stop() {
-      const rate = stream.sampleRate || VOICE_SAMPLE_RATE;
-      const channels = stream.channels || 1;
-      finish();
+      const elapsedMs = Date.now() - startedAt;
+      await finish();
       const pcm = concatInt16(chunks);
       if (!pcm.length) throw new Error("Voice message was empty.");
+      const channels = capturedChannels || stream.channels || 1;
+      const rate = resolveCapturedSampleRate(
+        pcm.length,
+        channels,
+        elapsedMs,
+        capturedRate || stream.sampleRate || VOICE_SAMPLE_RATE,
+      );
       const mono =
         rate === VOICE_SAMPLE_RATE && channels === 1
           ? pcm
@@ -350,7 +450,7 @@ async function startNativePcmRecording(): Promise<VoiceSession> {
       const clip = await clipFromPcm(mono, VOICE_SAMPLE_RATE);
       return {
         ...clip,
-        durationMs: Math.min(MAX_VOICE_MS, clip.durationMs || Date.now() - startedAt),
+        durationMs: Math.min(MAX_VOICE_MS, clip.durationMs || elapsedMs),
       };
     },
   };
@@ -362,10 +462,7 @@ async function startNativeAacFallback(): Promise<VoiceSession> {
   if (!perm.granted) {
     throw new Error("Microphone permission is required for voice messages.");
   }
-  await audio.setAudioModeAsync({
-    playsInSilentMode: true,
-    allowsRecording: true,
-  });
+  await applyVoiceAudioMode(true);
   const recorder = new audio.AudioModule.AudioRecorder({
     extension: ".m4a",
     sampleRate: 16000,
@@ -395,19 +492,26 @@ async function startNativeAacFallback(): Promise<VoiceSession> {
 
   return {
     cancel() {
-      void recorder.stop().catch(() => {});
+      void recorder
+        .stop()
+        .catch(() => {})
+        .then(() => prepareVoicePlayback())
+        .catch(() => {});
     },
     async stop() {
       await recorder.stop();
+      await prepareVoicePlayback();
       const uri = String(recorder.uri || "").trim();
       if (!uri) throw new Error("Voice message was empty.");
+      const bytes = await readUriBytes(uri);
+      if (bytes.length < 200) throw new Error("Voice message was empty.");
       try {
-        const bytes = await readUriBytes(uri);
-        if (bytes.length > 44 && String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === "RIFF") {
+        if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === "RIFF") {
           const wav = parseWavPcm(bytes);
           return clipFromPcm(wav.pcm, wav.sampleRate);
         }
-      } catch {
+      } catch (err) {
+        if (err instanceof Error && err.message === "Voice message was empty.") throw err;
         /* keep AAC file */
       }
       return {
@@ -424,35 +528,54 @@ export async function startVoiceRecording(): Promise<VoiceSession> {
   if (Platform.OS === "web") return startWebRecording();
   try {
     return await startNativePcmRecording();
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && /permission/i.test(err.message)) throw err;
+    try {
+      await prepareVoicePlayback();
+    } catch {
+      /* AAC fallback still tries to open the mic */
+    }
     return startNativeAacFallback();
   }
 }
 
 export async function resolveVoicePlaybackUri(url: string): Promise<string> {
-  const lower = url.toLowerCase();
+  const resolved = resolvePlatformMediaUrl(getApiBaseUrl(), url) || url;
+  const lower = resolved.toLowerCase();
   const isOpus = lower.includes(".ogg") || lower.includes(".opus") || lower.includes("audio/ogg");
-  if (!isOpus) return url;
+  if (!isOpus) return resolved;
+
+  const cached = playbackUriCache.get(resolved);
+  if (cached) return cached;
 
   if (Platform.OS === "web") {
     const audio = document.createElement("audio");
     const nativeOk = Boolean(
       audio.canPlayType('audio/ogg; codecs="opus"') || audio.canPlayType("audio/ogg"),
     );
-    if (nativeOk) return url;
-    const bytes = await readUriBytes(url);
+    if (nativeOk) {
+      playbackUriCache.set(resolved, resolved);
+      return resolved;
+    }
+    const bytes = await readUriBytes(resolved);
+    if (bytes.length < 200) throw new Error("Voice message was empty.");
     const wav = await decodeOpusOggToWav(bytes);
-    return writeCacheBytes(`voice-play-${Date.now()}.wav`, wav, "audio/wav");
+    const playUri = await writeCacheBytes(`voice-play-${Date.now()}.wav`, wav, "audio/wav");
+    playbackUriCache.set(resolved, playUri);
+    return playUri;
   }
 
-  // Older iPhones and some Android builds cannot play Ogg Opus directly.
-  try {
-    const bytes = await readUriBytes(url);
-    const wav = await decodeOpusOggToWav(bytes);
-    return writeCacheBytes(`voice-play-${Date.now()}.wav`, wav, "audio/wav");
-  } catch {
-    return url;
-  }
+  // iPhone and many Android builds cannot play Ogg Opus directly.
+  const bytes = await readUriBytes(resolved);
+  if (bytes.length < 200) throw new Error("Voice message was empty.");
+  const wav = await decodeOpusOggToWav(bytes);
+  const playUri = await writeCacheBytes(`voice-play-${Date.now()}.wav`, wav, "audio/wav");
+  playbackUriCache.set(resolved, playUri);
+  return playUri;
+}
+
+export async function prepareVoicePlayback(): Promise<void> {
+  await applyVoiceAudioMode(false);
 }
 
 export function formatVoiceDuration(ms?: number | null): string {

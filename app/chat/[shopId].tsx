@@ -122,7 +122,10 @@ export default function ChatThreadScreen() {
   const [attached, setAttached] = useState<PendingChatProduct | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [sendingVoice, setSendingVoice] = useState(false);
   const [recording, setRecording] = useState(false);
+  const stickToLatestRef = useRef(true);
+  const ignoreScrollRef = useRef(true);
   const [elapsedMs, setElapsedMs] = useState(0);
   const sessionRef = useRef<VoiceSession | null>(null);
   const startedAtRef = useRef(0);
@@ -168,12 +171,32 @@ export default function ChatThreadScreen() {
     }, [reload]),
   );
 
+  const scrollToLatest = (animated = true) => {
+    stickToLatestRef.current = true;
+    ignoreScrollRef.current = true;
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToEnd({ animated });
+      setTimeout(() => {
+        ignoreScrollRef.current = false;
+      }, 350);
+    });
+  };
+
   useEffect(() => {
-    if (!messages.length) return;
+    stickToLatestRef.current = true;
+    ignoreScrollRef.current = true;
+  }, [shopId]);
+
+  useEffect(() => {
+    if (!shopId || !messages.length || !stickToLatestRef.current) return;
+    ignoreScrollRef.current = true;
     requestAnimationFrame(() => {
       listRef.current?.scrollToEnd({ animated: false });
+      setTimeout(() => {
+        ignoreScrollRef.current = false;
+      }, 350);
     });
-  }, [messages.length]);
+  }, [shopId, messages.length]);
 
   const openPicker = async () => {
     setPickerOpen(true);
@@ -251,6 +274,7 @@ export default function ChatThreadScreen() {
         channel: 'app',
       });
       await reload();
+      scrollToLatest();
     } catch (err) {
       const message = getUserFacingError(err, t('messages.sendFailed'), t);
       if (message) setError(message);
@@ -270,7 +294,12 @@ export default function ChatThreadScreen() {
 
   const sendVoice = async (clip: VoiceClip) => {
     if (!token || !shopId || sendingRef.current) return;
+    if (!clip.durationMs || clip.durationMs < 400 || (clip.blob && clip.blob.size < 200)) {
+      setError(t('messages.voiceTooShort'));
+      return;
+    }
     setSending(true);
+    setSendingVoice(true);
     try {
       const audioUrl = await uploadChatAudio(token, clip);
       await sendChatMessage(token, shopId, {
@@ -280,10 +309,12 @@ export default function ChatThreadScreen() {
         channel: 'app',
       });
       await reload();
+      scrollToLatest();
     } catch (err) {
       const message = getUserFacingError(err, t('messages.voiceFailed'), t);
       if (message) setError(message);
     } finally {
+      setSendingVoice(false);
       setSending(false);
     }
   };
@@ -398,7 +429,19 @@ export default function ChatThreadScreen() {
           data={messages}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
-          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+          onContentSizeChange={() => {
+            if (stickToLatestRef.current) {
+              listRef.current?.scrollToEnd({ animated: false });
+            }
+          }}
+          onScroll={(event) => {
+            if (ignoreScrollRef.current) return;
+            const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+            const distanceFromEnd =
+              contentSize.height - layoutMeasurement.height - contentOffset.y;
+            stickToLatestRef.current = distanceFromEnd < 96;
+          }}
+          scrollEventThrottle={16}
           ListHeaderComponent={
             error ? (
               <Text style={[styles.error, { color: colors.danger, fontSize: fs(13) }]}>{error}</Text>
@@ -495,6 +538,7 @@ export default function ChatThreadScreen() {
                       mine={mine}
                       playLabel={t('messages.playVoice')}
                       pauseLabel={t('messages.pauseVoice')}
+                      playFailedLabel={t('messages.playFailed')}
                     />
                   ) : null}
                   {showText ? (
@@ -580,7 +624,7 @@ export default function ChatThreadScreen() {
             color={recording ? colors.danger : colors.primary}
           />
         </Pressable>
-        {recording ? (
+        {recording || sendingVoice ? (
           <View
             style={[
               styles.input,
@@ -592,16 +636,22 @@ export default function ChatThreadScreen() {
                 gap: 8,
               },
             ]}>
-            <View
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: 4,
-                backgroundColor: '#dc2626',
-              }}
-            />
+            {recording ? (
+              <View
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: '#dc2626',
+                }}
+              />
+            ) : (
+              <ActivityIndicator color={colors.primary} size="small" />
+            )}
             <Text style={{ color: colors.text, fontSize: fs(15) }}>
-              {t('messages.recording')} {formatVoiceDuration(elapsedMs)}
+              {recording
+                ? `${t('messages.recording')} ${formatVoiceDuration(elapsedMs)}`
+                : t('messages.sendingVoice')}
             </Text>
           </View>
         ) : (

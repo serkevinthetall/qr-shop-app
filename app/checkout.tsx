@@ -398,11 +398,13 @@ export default function CheckoutScreen() {
       return;
     }
 
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (Platform.OS !== 'android') {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-    if (!permission.granted) {
-      setError(t('checkout.errorPhotoPermission'));
-      return;
+      if (!permission.granted) {
+        setError(t('checkout.errorPhotoPermission'));
+        return;
+      }
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({

@@ -58,18 +58,32 @@ export function unwrapPlatformData<T>(data: unknown): T | null {
   return null;
 }
 
-/** Absolute URL for /uploads/… paths on the Platform API host. */
+function isLoopbackHost(hostname: string) {
+  return /^(localhost|127\.0\.0\.1)$/i.test(hostname);
+}
+
+function isUploadPath(pathname: string) {
+  return pathname.startsWith('/uploads/') || pathname.startsWith('/seed/');
+}
+
+/**
+ * Absolute URL for /uploads/… paths.
+ * Relative and localhost upload URLs use the current API host.
+ * Keep remote hosts (for example production) so local API can still show
+ * catalog photos that live on the live upload disk.
+ */
 export function resolvePlatformMediaUrl(baseUrl: string, uri: string | null | undefined): string {
   const raw = String(uri || '').trim();
   if (!raw) return '';
   if (raw.startsWith('blob:') || raw.startsWith('data:') || raw.startsWith('file:')) {
     return raw;
   }
-  if (raw.startsWith('/uploads/')) return `${baseUrl.replace(/\/$/, '')}${raw}`;
+  const base = baseUrl.replace(/\/$/, '');
+  if (raw.startsWith('/uploads/') || raw.startsWith('/seed/')) return `${base}${raw}`;
   try {
     const u = new URL(raw);
-    if (u.pathname.startsWith('/uploads/')) {
-      return `${baseUrl.replace(/\/$/, '')}${u.pathname}${u.search}`;
+    if (isUploadPath(u.pathname) && isLoopbackHost(u.hostname)) {
+      return `${base}${u.pathname}${u.search}`;
     }
   } catch {
     /* ignore */
