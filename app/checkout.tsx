@@ -144,6 +144,7 @@ export default function CheckoutScreen() {
   const [error, setError] = useState('');
   const [showCelebration, setShowCelebration] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successFulfillment, setSuccessFulfillment] = useState<FulfillmentMethod | null>(null);
   const [promptStoreRating, setPromptStoreRating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -505,6 +506,7 @@ export default function CheckoutScreen() {
       setShowCelebration(true);
       const canAskRating = await shouldAutoPromptStoreRating();
       setPromptStoreRating(canAskRating);
+      setSuccessFulfillment(selection.fulfillmentMethod);
       setShowSuccessModal(true);
     } catch (err) {
       const stockFromApi =
@@ -1008,6 +1010,7 @@ export default function CheckoutScreen() {
 
       <OrderSuccessModal
         visible={showSuccessModal}
+        fulfillmentMethod={successFulfillment}
         onDone={() => {
           setShowSuccessModal(false);
           if (promptStoreRating) {

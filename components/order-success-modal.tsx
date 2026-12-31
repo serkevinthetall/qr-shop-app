@@ -4,15 +4,27 @@ import { LiquidSurface } from '@/components/liquid-surface';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppColors, useThemeMode } from '@/contexts/theme-context';
 import { useResponsive } from '@/hooks/use-responsive';
+import type { FulfillmentMethod } from '@/types/pickup-point';
 import { isLiquidUiEnabled, liquidGlassBorder } from '@/utils/liquid-ui';
 
 type OrderSuccessModalProps = {
   visible: boolean;
+  fulfillmentMethod?: FulfillmentMethod | null;
   onDone: () => void;
 };
 
+function successMessageKey(method?: FulfillmentMethod | null) {
+  if (method === 'pickup') return 'checkout.successMessagePickup';
+  if (method === 'express') return 'checkout.successMessageExpress';
+  return 'checkout.successMessageDelivery';
+}
+
 /** Rounded order-success dialog (native Alert is a sharp rectangle on Android). */
-export function OrderSuccessModal({ visible, onDone }: OrderSuccessModalProps) {
+export function OrderSuccessModal({
+  visible,
+  fulfillmentMethod,
+  onDone,
+}: OrderSuccessModalProps) {
   const colors = useAppColors();
   const { isDark } = useThemeMode();
   const { rs } = useResponsive();
@@ -46,7 +58,7 @@ export function OrderSuccessModal({ visible, onDone }: OrderSuccessModalProps) {
               styles.body,
               { color: colors.textMuted, fontSize: fs(rs(14)), lineHeight: lh(14) },
             ]}>
-            {t('checkout.successMessage')}
+            {t(successMessageKey(fulfillmentMethod))}
           </Text>
 
           <Pressable

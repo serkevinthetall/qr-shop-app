@@ -503,6 +503,12 @@ const en: TranslationTree = {
     successTitle: 'Thank you for your order',
     successMessage:
       'We have received your order successfully.\n\n• We will carefully prepare and deliver your items\n• You can track your order status anytime in Orders',
+    successMessageDelivery:
+      'We have received your delivery order successfully.\n\n• We will carefully prepare and deliver your items\n• You can track your order status anytime in Orders',
+    successMessagePickup:
+      'We have received your pickup order successfully.\n\n• We will prepare your items for collection at the shop\n• You can track your order status anytime in Orders',
+    successMessageExpress:
+      'We have received your Express order successfully.\n\n• We will prepare your items and send them by Express\n• You can track your order status anytime in Orders',
     errorNotSignedIn: 'You are not signed in.',
     errorEmptyCart: 'Your cart is empty.',
     errorUploadScreenshot: 'Please upload your KPay payment screenshot.',
@@ -1126,6 +1132,12 @@ const my: TranslationTree = {
     successTitle: 'အော်ဒါတင်ခြင်း အောင်မြင်ပါသည်။ ✅',
     successMessage:
       'သင့်အော်ဒါကို လက်ခံရရှိပါပြီ။\n\n• အော်ဒါကို စစ်ဆေးအတည်ပြုပြီး ပို့ဆောင်ရန် စီစဉ်ပေးပါမည်။\n• အော်ဒါအခြေအနေကို အော်ဒါများ တွင် စစ်ဆေးနိုင်ပါသည်။ \nQR Shop ကို ယုံကြည်စွာ အားပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။',
+    successMessageDelivery:
+      'ပို့ဆောင်မည့် အော်ဒါကို လက်ခံရရှိပါပြီ။\n\n• အော်ဒါကို စစ်ဆေးအတည်ပြုပြီး ပို့ဆောင်ရန် စီစဉ်ပေးပါမည်။\n• အော်ဒါအခြေအနေကို အော်ဒါများ တွင် စစ်ဆေးနိုင်ပါသည်။\nQR Shop ကို ယုံကြည်စွာ အားပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။',
+    successMessagePickup:
+      'လာယူမည့် အော်ဒါကို လက်ခံရရှိပါပြီ။\n\n• အော်ဒါကို စစ်ဆေးအတည်ပြုပြီး ဆိုင်တွင် လာယူရန် စီစဉ်ပေးပါမည်။\n• အော်ဒါအခြေအနေကို အော်ဒါများ တွင် စစ်ဆေးနိုင်ပါသည်။\nQR Shop ကို ယုံကြည်စွာ အားပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။',
+    successMessageExpress:
+      'ဂိတ်တင် အော်ဒါကို လက်ခံရရှိပါပြီ။\n\n• အော်ဒါကို စစ်ဆေးအတည်ပြုပြီး ဂိတ်တင် ပို့ဆောင်ရန် စီစဉ်ပေးပါမည်။\n• အော်ဒါအခြေအနေကို အော်ဒါများ တွင် စစ်ဆေးနိုင်ပါသည်။\nQR Shop ကို ယုံကြည်စွာ အားပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။',
     errorNotSignedIn: 'သင် အကောင့်ဝင်မထားပါ။',
     errorEmptyCart: 'သင့်စျေးခြင်း ဗလာဖြစ်နေသည်။',
     errorUploadScreenshot: 'KPay ငွေပေးချေမှု ဓာတ်ပုံ တင်ပါ။',
