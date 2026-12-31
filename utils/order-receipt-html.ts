@@ -98,5 +98,5 @@ export function formatOrderReceiptHtml(
 
 export function orderReceiptFilename(orderName: string) {
   const code = String(orderName || 'order').replace(/[^\w.-]+/g, '-');
-  return `QR-Shop-order-${code}.jpg`;
+  return `QR-Shop-order-${code}`;
 }

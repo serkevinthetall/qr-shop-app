@@ -29,7 +29,11 @@ async function waitForFrame() {
   await new Promise((resolve) => setTimeout(resolve, 80));
 }
 
-async function slipHtmlToJpegDataUrl(html: string): Promise<string> {
+async function wait(ms: number) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function slipHtmlToImageDataUrls(html: string): Promise<{ png: string; jpg: string }> {
   if (typeof document === 'undefined') {
     throw new Error('Save image needs a browser.');
   }
@@ -58,14 +62,16 @@ async function slipHtmlToJpegDataUrl(html: string): Promise<string> {
     target.style.height = 'auto';
     await waitForFrame();
 
-    const { toJpeg } = await import('html-to-image');
-    return await toJpeg(target, {
+    const { toPng, toJpeg } = await import('html-to-image');
+    const exportOpts = {
       pixelRatio: 2,
       backgroundColor: '#ffffff',
       cacheBust: true,
       skipFonts: true,
-      quality: 0.92,
-    });
+    } as const;
+    const png = await toPng(target, exportOpts);
+    const jpg = await toJpeg(target, { ...exportOpts, quality: 0.92 });
+    return { png, jpg };
   } finally {
     try {
       iframe.remove();
@@ -75,17 +81,20 @@ async function slipHtmlToJpegDataUrl(html: string): Promise<string> {
   }
 }
 
-async function saveJpegOnWeb(dataUrl: string, filename: string) {
-  const blob = dataUrlToBlob(dataUrl);
-  const file = new File([blob], filename, { type: 'image/jpeg' });
-  const objectUrl = URL.createObjectURL(blob);
+async function saveImagePairOnWeb(pngDataUrl: string, jpgDataUrl: string, baseName: string) {
+  const pngBlob = dataUrlToBlob(pngDataUrl);
+  const jpgBlob = dataUrlToBlob(jpgDataUrl);
+  const pngFile = new File([pngBlob], `${baseName}.png`, { type: 'image/png' });
+  const jpgFile = new File([jpgBlob], `${baseName}.jpg`, { type: 'image/jpeg' });
+  const pngUrl = URL.createObjectURL(pngBlob);
+  const jpgUrl = URL.createObjectURL(jpgBlob);
 
   try {
     const nav = navigator as Navigator & {
       canShare?: (data: ShareData) => boolean;
     };
     if (typeof nav.share === 'function') {
-      const payload: ShareData = { files: [file], title: filename };
+      const payload: ShareData = { files: [pngFile, jpgFile], title: baseName };
       if (!nav.canShare || nav.canShare(payload)) {
         try {
           await nav.share(payload);
@@ -98,15 +107,19 @@ async function saveJpegOnWeb(dataUrl: string, filename: string) {
     }
 
     if (isAppleMobile()) {
-      const opened = window.open(objectUrl, '_blank', 'noopener,noreferrer');
-      if (opened) return;
+      const openedPng = window.open(pngUrl, '_blank', 'noopener,noreferrer');
+      const openedJpg = window.open(jpgUrl, '_blank', 'noopener,noreferrer');
+      if (openedPng || openedJpg) return;
     }
 
-    triggerDownload(objectUrl, filename);
+    triggerDownload(pngUrl, `${baseName}.png`);
+    await wait(200);
+    triggerDownload(jpgUrl, `${baseName}.jpg`);
   } finally {
     setTimeout(() => {
       try {
-        URL.revokeObjectURL(objectUrl);
+        URL.revokeObjectURL(pngUrl);
+        URL.revokeObjectURL(jpgUrl);
       } catch {
         /* ignore */
       }
@@ -114,13 +127,18 @@ async function saveJpegOnWeb(dataUrl: string, filename: string) {
   }
 }
 
-async function shareJpegUri(uri: string, filename: string) {
+async function shareImageUri(
+  uri: string,
+  filename: string,
+  mimeType: string,
+  uti: string,
+) {
   const Sharing = await import('expo-sharing');
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, {
-      mimeType: 'image/jpeg',
+      mimeType,
       dialogTitle: filename,
-      UTI: 'public.jpeg',
+      UTI: uti,
     });
     return;
   }
@@ -130,16 +148,28 @@ async function shareJpegUri(uri: string, filename: string) {
 export async function saveOrderReceiptImage(options: {
   html: string;
   filename: string;
-  nativeUri?: string | null;
+  nativePngUri?: string | null;
+  nativeJpgUri?: string | null;
 }) {
   if (Platform.OS === 'web') {
-    const dataUrl = await slipHtmlToJpegDataUrl(options.html);
-    await saveJpegOnWeb(dataUrl, options.filename);
+    const { png, jpg } = await slipHtmlToImageDataUrls(options.html);
+    await saveImagePairOnWeb(png, jpg, options.filename);
     return;
   }
 
-  if (!options.nativeUri) {
+  if (!options.nativePngUri || !options.nativeJpgUri) {
     throw new Error('Could not prepare the order image.');
   }
-  await shareJpegUri(options.nativeUri, options.filename);
+  await shareImageUri(
+    options.nativePngUri,
+    `${options.filename}.png`,
+    'image/png',
+    'public.png',
+  );
+  await shareImageUri(
+    options.nativeJpgUri,
+    `${options.filename}.jpg`,
+    'image/jpeg',
+    'public.jpeg',
+  );
 }

@@ -159,15 +159,20 @@ export default function OrderDetailScreen() {
     try {
       const html = formatOrderReceiptHtml(order, lines, t);
       const filename = orderReceiptFilename(order.name);
-      let nativeUri: string | null = null;
+      let nativePngUri: string | null = null;
+      let nativeJpgUri: string | null = null;
       if (Platform.OS !== 'web') {
-        nativeUri = await captureRef(receiptRef, {
+        nativePngUri = await captureRef(receiptRef, {
+          format: 'png',
+          result: 'tmpfile',
+        });
+        nativeJpgUri = await captureRef(receiptRef, {
           format: 'jpg',
           quality: 0.92,
           result: 'tmpfile',
         });
       }
-      await saveOrderReceiptImage({ html, filename, nativeUri });
+      await saveOrderReceiptImage({ html, filename, nativePngUri, nativeJpgUri });
     } catch (err) {
       const message = err instanceof Error ? err.message : t('orderDetail.downloadImageFailed');
       if (/cancel|dismiss|abort/i.test(message)) return;
