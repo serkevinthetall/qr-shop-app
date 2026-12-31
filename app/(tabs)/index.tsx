@@ -274,10 +274,6 @@ export default function ProductsScreen() {
     AsyncStorage.setItem(VIEW_MODE_KEY, mode);
   }, []);
 
-  const toggleViewMode = useCallback(() => {
-    changeViewMode(viewMode === 'grid' ? 'list' : 'grid');
-  }, [changeViewMode, viewMode]);
-
   const handleScrollToTop = useCallback(() => {
     if (scrollTopRafRef.current != null) {
       cancelAnimationFrame(scrollTopRafRef.current);
@@ -799,8 +795,7 @@ export default function ProductsScreen() {
           </View>
           <ViewModeToggleButton
             viewMode={viewMode}
-            onPress={toggleViewMode}
-            accessibilityLabel={viewMode === 'grid' ? t('products.viewList') : t('products.viewGrid')}
+            onChange={changeViewMode}
             style={headerControlStyle}
           />
           {/* Language toggle lives in WebsiteHeader on wide browser. */}

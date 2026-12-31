@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ProductCard, ProductListItem } from '@/components/products/product-card';
 import { ShopBottomNav } from '@/components/shop-bottom-nav';
+import { ViewModeToggleButton } from '@/components/view-mode-toggle-button';
 import { useAuth } from '@/contexts/auth-context';
 import { useLanguage } from '@/contexts/language-context';
 import { useOptionalProductQuickView } from '@/contexts/product-quick-view-context';
@@ -400,65 +401,10 @@ export default function ShopCatalogScreen() {
                   ))}
                 </ScrollView>
               ) : (
-                <Text
-                  style={{
-                    flex: 1,
-                    color: colors.textMuted,
-                    fontSize: fs(11),
-                    fontWeight: '700',
-                  }}>
-                  {t('messages.productsCount', { n: String(products.length) })}
-                </Text>
+                <View style={{ flex: 1 }} />
               )}
-              <View
-                style={[
-                  styles.viewToggle,
-                  { borderColor: colors.border, flexShrink: 0 },
-                ]}>
-                <Pressable
-                  onPress={() => setViewMode('grid')}
-                  style={[
-                    styles.viewToggleBtn,
-                    { backgroundColor: viewMode === 'grid' ? colors.primary : colors.card },
-                  ]}>
-                  <Text
-                    style={{
-                      color: viewMode === 'grid' ? colors.onPrimary : colors.text,
-                      fontSize: 10,
-                      fontWeight: '700',
-                    }}>
-                    {t('messages.grid')}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setViewMode('list')}
-                  style={[
-                    styles.viewToggleBtn,
-                    { backgroundColor: viewMode === 'list' ? colors.primary : colors.card },
-                  ]}>
-                  <Text
-                    style={{
-                      color: viewMode === 'list' ? colors.onPrimary : colors.text,
-                      fontSize: 10,
-                      fontWeight: '700',
-                    }}>
-                    {t('messages.list')}
-                  </Text>
-                </Pressable>
-              </View>
+              <ViewModeToggleButton viewMode={viewMode} onChange={setViewMode} />
             </View>
-
-            {showBrowse ? (
-              <Text
-                style={{
-                  color: colors.textMuted,
-                  fontSize: fs(11),
-                  fontWeight: '700',
-                  marginBottom: 10,
-                }}>
-                {t('messages.productsCount', { n: String(products.length) })}
-              </Text>
-            ) : null}
 
             {products.length === 0 ? (
               <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 32 }}>
@@ -574,12 +520,5 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 10,
   },
-  viewToggle: {
-    flexDirection: 'row',
-    overflow: 'hidden',
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  viewToggleBtn: { paddingHorizontal: 10, paddingVertical: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
 });
