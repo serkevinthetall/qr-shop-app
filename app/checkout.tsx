@@ -703,13 +703,6 @@ export default function CheckoutScreen() {
               numberOfLines={2}>
               {checkoutShopName}
             </Text>
-            {shopGroups.length > 1 ? (
-              <Pressable onPress={() => setSelectedShopId('')} style={{ marginTop: 8 }}>
-                <Text style={{ color: colors.primary, fontSize: fs(13), fontWeight: '600' }}>
-                  {t('cart.selectShopToCheckout')}
-                </Text>
-              </Pressable>
-            ) : null}
           </View>
         ) : null}
 
