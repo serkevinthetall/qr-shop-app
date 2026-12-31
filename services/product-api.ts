@@ -57,7 +57,9 @@ function mapAppProduct(row: MallRow): Product {
   const promotion =
     promotionFromRow ||
     (promotionFromLegacyBadge.kind !== 'none' ? promotionFromLegacyBadge : null);
-  const badge = promotionBadge(promotion) || '';
+  const promoBadge = promotionBadge(promotion) || '';
+  const apiBadge = row.badge ? String(row.badge).trim() : '';
+  const badge = promoBadge || apiBadge;
   const stock =
     row.stock == null ? undefined : Math.max(0, Math.floor(Number(row.stock) || 0));
   const priceB2cKs =
