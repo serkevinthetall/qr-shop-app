@@ -15,6 +15,7 @@ import {
 import {
   normalizePromotion,
   promotionBadge,
+  promotionFromBadge,
   type ProductPromotion,
 } from '@/lib/product-promotion';
 import {
@@ -48,12 +49,15 @@ function mapAppProduct(row: MallRow): Product {
     row.promotion && typeof row.promotion === 'object' && !Array.isArray(row.promotion)
       ? normalizePromotion(row.promotion as ProductPromotion)
       : null;
-  const promotion =
+  const promotionFromRow =
     promotionRaw && promotionRaw.kind !== 'none' ? promotionRaw : null;
-  const badge =
-    (row.badge ? String(row.badge) : '') ||
-    promotionBadge(promotion) ||
-    '';
+  const promotionFromLegacyBadge = promotionFromBadge(
+    row.badge ? String(row.badge) : '',
+  );
+  const promotion =
+    promotionFromRow ||
+    (promotionFromLegacyBadge.kind !== 'none' ? promotionFromLegacyBadge : null);
+  const badge = promotionBadge(promotion) || '';
   const stock =
     row.stock == null ? undefined : Math.max(0, Math.floor(Number(row.stock) || 0));
   const priceB2cKs =

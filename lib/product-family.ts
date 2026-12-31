@@ -108,7 +108,7 @@ function dealFromMembers(members: Product[]): {
   let bestScore = -1;
   for (const m of members) {
     const fromPromo = promotionBadge(m.promotion);
-    const badge = (fromPromo || m.ribbon?.name || '').trim();
+    const badge = (fromPromo || '').trim();
     if (!badge && !m.promotion) continue;
     const kind = m.promotion?.kind;
     let score = 1;
